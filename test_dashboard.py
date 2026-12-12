@@ -37,3 +37,35 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(parse_feed(xml.replace("0123456789A", "bad")), [])
         with self.assertRaises(ValueError):
             parse_feed(xml.replace(CHANNEL[2:], "wrong"))
+
+    def test_existing_day_is_stable(self):
+        from datetime import date
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from editor import issue_history
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch(
+                "editor.scan",
+                return_value={"name": "test", "channel": "id", "seen": 0, "hits": []},
+            ) as scan,
+            patch.dict("os.environ", {"EDITOR_READY": "0"}),
+        ):
+            today = date(2031, 1, 1)
+            first = issue_history(today, [], Path(tmp))
+            scan.reset_mock()
+            self.assertEqual(issue_history(today, [], Path(tmp)), first)
+            self.assertFalse(scan.called)
+            self.assertEqual(first[0]["day"], "2031-01-02")
+
+    def test_model_failure(self):
+        from unittest.mock import Mock
+
+        from editor import neural
+
+        model = Mock()
+        model.create_chat_completion.side_effect = TimeoutError()
+        self.assertIsNone(neural(model, "Земля", [], 12))

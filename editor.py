@@ -251,9 +251,43 @@ class LocalEditor:
             return json.load(response)
 
 
+def coherent(title, beats):
+    combined = " ".join(beats).lower()
+    if any("?" in b or b.strip().lower() == title.lower() for b in beats):
+        return False
+    if re.search(
+        "решает проблему|использует правило|ставит эксперимент|всё получилось|нашёл решение|новых идей|оказалось сном|исправляет ситуацию|спасает положение",
+        combined,
+    ):
+        return False
+
+    def roots(text):
+        return {
+            word[:4]
+            for word in re.findall("[а-яё]{5,}", text.lower())
+            if word
+            not in (
+                "чтобы",
+                "тогда",
+                "только",
+                "после",
+                "когда",
+                "который",
+                "максим",
+                "сначала",
+                "теперь",
+                "вместо",
+                "каждый",
+            )
+        }
+
+    return bool(roots(beats[2]) & roots(" ".join(beats[:2]) + " " + title))
+
+
 def neural(llm, topic, used, seed):
     prompt = f"""Придумай оригинальный сюжет для русского мультфильма «А что, если…». Тема: {topic}. Герой Макс. Одно конкретное невозможное правило. Макс сталкивается с проблемой, проверяет правило, использует его и решает проблему. Никаких снов, магических спасений, повторов или случайных помощников. Используй простые фразы по-русски. Не повторяй темы: {used[-6:]}.
-Ответ JSON. title — вопрос начиная с «А что, если» до 85 знаков. hook — яркая надпись до 20 знаков. place — место действия. start, test, end — по одному предложению о завязке, проверке и развязке."""
+Ответ JSON. title — вопрос начиная с «А что, если» до 85 знаков. hook — надпись на обложке из двух слов, до 18 букв. place — место действия в именительном падеже. start — какая конкретная вещь ведёт себя необычно и чем мешает Максу. test — Макс меняет одно условие и видит конкретный эффект. end — Макс снова применяет этот эффект к той же вещи и достигает цели. Покажи действие и результат в каждом предложении. Не пиши выводов или вопросов в сюжете.
+Пример логики: снег улетает вверх вместе с картой. Макс замечает, что в тени снег падает вниз. Он выключает прожектор и ловит карту. Придумай другое явление. /no_think"""
     try:
         out = llm.create_chat_completion(
             messages=[{"role": "user", "content": prompt}],
@@ -291,16 +325,21 @@ def neural(llm, topic, used, seed):
             or any(not 20 <= len(b) <= 250 for b in beats)
         ):
             return
-        if "Макс" not in " ".join(beats) or len(set(beats)) < 3:
+        if (
+            "Макс" not in " ".join(beats)
+            or len(set(beats)) < 3
+            or not coherent(title, beats)
+        ):
             return
         return {
             "title": title,
             "hook": hook.upper(),
             "location": place,
             "beats": beats,
-            "method": "Qwen",
+            "method": "Qwen3",
         }
     except (
+        OSError,
         ValueError,
         KeyError,
         AttributeError,
@@ -406,7 +445,7 @@ def issue_history(today, initial, store=Path("editions")):
             issue = existing
             if llm:
                 for i, row in enumerate(issue["items"]):
-                    if row["method"] != "Qwen":
+                    if not row["method"].startswith("Qwen"):
                         alt = neural(llm, row["topic"], used, 123 + i)
                         if alt:
                             row["alternative"] = alt
@@ -420,7 +459,7 @@ def issue_history(today, initial, store=Path("editions")):
             bool(llm),
             "drafts:",
             sum(
-                r["method"] == "Qwen" or bool(r.get("alternative"))
+                r["method"].startswith("Qwen") or bool(r.get("alternative"))
                 for r in issue["items"]
             ),
         )
