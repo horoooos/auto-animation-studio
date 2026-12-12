@@ -156,7 +156,7 @@ def metadata(row):
         topic,
         row["location"],
         title.removeprefix("А что, если ").rstrip("?").replace(",", ""),
-        *TOPICS[topic][3].split(","),
+        *(row.get("keywords") or TOPICS[topic][3].split(",")),
     ]
     pool += [
         "а что если",
@@ -206,11 +206,18 @@ def metadata(row):
     pool = (
         ["Shorts", "шортс", "короткий мультфильм"] if short else ["история с развязкой"]
     ) + pool
-    tags = []
-    for tag in pool:
-        tag = tag.strip().lower()
-        if tag and tag not in tags and tag_cost(tags + [tag]) <= 500:
-            tags.append(tag)
+    # Keep specific tags first, then fit the largest number of relevant tags.
+    pool = list(
+        dict.fromkeys(t.replace(",", " ").strip().lower() for t in pool if t.strip())
+    )
+    tags = pool[:9]
+    sizes = {tag_cost(tags): tags}
+    for tag in pool[9:]:
+        for size, prior in list(sizes.items()):
+            cost = size + len(tag) + 1 + 2 * (" " in tag)
+            if cost <= 500 and len(sizes.get(cost, [])) < len(prior) + 1:
+                sizes[cost] = prior + [tag]
+    tags = max(sizes.values(), key=lambda x: (len(x), tag_cost(x)))
     row.update(tags=tags, tagCost=tag_cost(tags), cover="covers/" + row["id"] + ".png")
     return row
 
@@ -265,7 +272,15 @@ def neural(llm, topic, used, seed):
             "beats": beats,
             "method": "Qwen",
         }
-    except (ValueError, KeyError, AttributeError, TypeError, RuntimeError, IndexError):
+    except (
+        ValueError,
+        KeyError,
+        AttributeError,
+        TypeError,
+        RuntimeError,
+        IndexError,
+    ) as err:
+        print("Draft skipped:", type(err).__name__, str(err)[:110])
         return None
 
 
@@ -349,7 +364,10 @@ def issue_history(today, initial, store=Path("editions")):
         for path in sorted(store.glob("????-??-??.json"))
     ]
     target = today + timedelta(days=1)
-    if not any(d["day"] == str(target) for d in records):
+    existing = next((d for d in records if d["day"] == str(target)), None)
+    if existing is None or (
+        Path("model.gguf").is_file() and not existing.get("inference")
+    ):
         with ThreadPoolExecutor(3) as pool:
             sources = list(pool.map(scan, SOURCES.items()))
         llm = None
@@ -364,10 +382,31 @@ def issue_history(today, initial, store=Path("editions")):
                     n_ctx=3072,
                     verbose=False,
                 )
-            except (ImportError, RuntimeError, ValueError, OSError):
-                print("::warning::Using fallback editor")
+            except (ImportError, RuntimeError, ValueError, OSError) as exc:
+                print("::warning::Using fallback editor", repr(exc))
         used = [r["title"] for d in initial + records for r in d["items"]]
-        issue = edition(target, sources, used, llm)
+        if existing:
+            issue = existing
+            if llm:
+                for i, row in enumerate(issue["items"]):
+                    if row["method"] != "Qwen":
+                        alt = neural(llm, row["topic"], used, 123 + i)
+                        if alt:
+                            row["alternative"] = alt
+                issue["inference"] = True
+            records.remove(existing)
+        else:
+            issue = edition(target, sources, used, llm)
+            issue["inference"] = llm is not None
+        print(
+            "Model loaded:",
+            bool(llm),
+            "drafts:",
+            sum(
+                r["method"] == "Qwen" or bool(r.get("alternative"))
+                for r in issue["items"]
+            ),
+        )
         (store / f"{target}.json").write_text(
             json.dumps(issue, ensure_ascii=False, indent=2), encoding="utf8"
         )

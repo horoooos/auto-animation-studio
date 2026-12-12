@@ -32,12 +32,13 @@ jobs:
       - id: issue
         run: |
           tomorrow=$(TZ=Europe/Moscow date -d tomorrow +%F)
-          if [ ! -f "editions/$tomorrow.json" ]; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          if ! grep -qs '"inference": true' "editions/$tomorrow.json"; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Load offline editor for the new Pages edition
         if: steps.issue.outputs.new == 'yes'
         continue-on-error: true
         run: |
-          python -m pip install 'https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.19/llama_cpp_python-0.3.19-cp312-cp312-linux_x86_64.whl#sha256=ca1b372a3f5b30dcd0a73179a33b0f675adbb805bc64f6f656f208a71ff631d4'
+          python -m pip install 'numpy==1.26.4' 'llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.2/llama_cpp_python-0.3.2-cp312-cp312-linux_x86_64.whl#sha256=cfba7604b2fa69c81cb0abca751f7b758ea476cb23e5a2acbfa6dd0c574f67be'
+          python -c "from llama_cpp import Llama"
           curl --fail --location --retry 2 --max-time 180 --silent --show-error 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf' -o model.part
           echo '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  model.part' | sha256sum -c -
           mv model.part model.gguf

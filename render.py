@@ -8,6 +8,7 @@ import numpy as np
 import skia
 
 from art import frame
+from editor import metadata
 from prepare import RATE, load
 
 
@@ -20,11 +21,39 @@ def render(ep):
     duration = len(voice) / RATE
     assert 420 <= duration <= 600 if ep == 3 else 30 <= duration <= 60, duration
     frame(ep, 0, "", cover, 1, 0, 0, 0.7, "", True).save(str(folder / "cover.png"))
+    topic, words, lead = [
+        (
+            "тайна",
+            "театр теней,сбежавшая тень,кинотеатр,тень Макса",
+            "Тень Макса оставила записку и ушла искать себя. След ведёт в кинотеатр.",
+        ),
+        (
+            "космос",
+            "звёзды,белый карлик,доставка,космос,астрономия",
+            "Макс хотел ночник, а к его подъезду доставили белого карлика. Как вернуть заказ?",
+        ),
+        (
+            "время",
+            "письмо из будущего,парадокс времени,братья,семейная история",
+            "Максу приходит письмо с завтрашней датой. Внутри всего три слова. «Не покупай хлеб».",
+        ),
+    ][ep - 1]
+    pack = metadata(
+        {
+            "id": f"pilot-{ep}",
+            "title": title,
+            "topic": topic,
+            "beats": [lead],
+            "location": scenes[0],
+            "keywords": words.split(","),
+            "format": "Shorts" if ep < 3 else "7–10 мин",
+        }
+    )
     meta = {
         "title": title,
-        "description": lines[0][1]
-        + " Фантастическая история Макса из серии «А что, если…».",
-        "tags": ["Макс", "анимация", "фантастика"],
+        "description": pack["description"],
+        "tags": pack["tags"],
+        "tagCost": pack["tagCost"],
         "chapters": {s: round(cues[scenes.index(s)][0], 2) for s in chapters},
     }
     (folder / "metadata.json").write_text(

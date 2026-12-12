@@ -5,6 +5,8 @@ on:
       - art.py
       - prepare.py
       - render.py
+      - editor.py
+      - identity.py
       - sound.py
       - ideas.py
       - test_studio.py
@@ -35,4 +37,5 @@ jobs:
           path: |
             out/pilot-1/episode.mp4
             out/pilot-1/cover.png
+            out/pilot-1/metadata.json
           retention-days: 1
