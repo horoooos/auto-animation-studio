@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>А что, если… • Студия Макса</title>
+<link rel="stylesheet" href="style.css">
+<header><div class="wrap bar"><strong><i>?</i> А что, если…</strong><nav><a href="#plan">План</a><a href="#posts">Канал</a><a href="#logs">Запуски</a></nav><button id="refresh">↻ Обновить</button></div></header>
+<main class="wrap">
+<section class="hero">
+<div><small>ПАНЕЛЬ СТУДИИ &nbsp; / &nbsp; МСК</small>
+<h1>Студия Макса</h1>
+<p id="update" role="status">Загружаем состояние…</p>
+<div id="flags"></div></div>
+<svg viewBox="0 0 310 235" aria-hidden="true">
+<circle cx="163" cy="145" r="118" fill="#fdaf55"/>
+<path stroke="#141932" stroke-width="8" fill="#ff742f" d="M66 248Q55 162 150 163Q241 152 243 249"/>
+<path stroke="#141932" stroke-width="6" fill="#62efd6" d="M163 187L141 220H154L151 235L177 210H165L174 187Z"/>
+<g transform="rotate(-7 158 109)" stroke="#141932" stroke-width="7" stroke-linejoin="round">
+<rect x="76" y="46" width="166" height="139" rx="57" fill="#ffbe89"/>
+<path fill="#292542" d="M78 131L50 64L69 69L48 35L95 45L93 12L135 33L177 8L174 31L239 29L223 49L259 75L235 107L202 79L182 99L178 79L128 105L130 87L96 109Z"/>
+<path fill="none" stroke-width="15" d="M65 131Q58 1 199 58"/><path fill="none" stroke="#57f3d9" stroke-width="7" d="M65 131Q58 1 199 58"/>
+<rect x="48" y="104" width="43" height="73" rx="18" fill="#57f3d9"/>
+<g fill="#fff6df" stroke-width="4"><circle cx="144" cy="125" r="18"/><circle cx="210" cy="125" r="18"/></g>
+<path d="M131 102l20 -8M195 98l19 5M164 155q13 13 27 0" fill="none" stroke-linecap="round" stroke-width="5"/>
+<g fill="#141932"><circle cx="138" cy="126" r="7"/><circle cx="204" cy="126" r="7"/></g>
+<path stroke="#fff" stroke-width="5" d="M65 121v28"/></g>
+<g fill="#60f4d5"><path d="M25 35l5 15 15 5-15 5-5 15-5-15-15-5 15-5z"/><text x="257" y="108" font-size="80" font-weight="900" transform="rotate(13 280 88)">?</text></g></svg></section>
+<div class="stats">
+<div><small>ПЛАН НА СЕГОДНЯ</small><h2 id="count">—</h2><p>Целевые слоты, МСК</p></div>
+<div><small>ТЕСТОВЫЙ РЕНДЕР</small><h2 id="ci">Проверка…</h2><p id="ciTime">GitHub Actions</p></div>
+<div><small>ЛЕНТА YOUTUBE</small><h2 id="total">—</h2><p id="feed">Последние видео канала</p></div>
+</div>
+<div class="grid">
+<div><section id="plan"><div class="head"><h2>Идеи выпусков</h2><select aria-label="Дата плана" id="day"></select></div>
+<p>Открой идею, чтобы посмотреть ход истории. Время в плане не означает отправку на YouTube.</p>
+<div id="ideas"></div></section>
+<section id="posts"><div class="head"><h2>Публикации</h2><a id="channel" href="https://www.youtube.com/channel/UCwwUugHb-lGX1S7609XIldg">На канал ↗</a></div>
+<div id="videos"></div></section></div>
+<aside><section id="logs"><div class="head"><h2>Запуски</h2><a href="https://github.com/horoooos/auto-animation-studio/actions">Все ↗</a></div>
+<div id="runs">Получаем журнал…</div></section>
+<section><h2>Как работает студия</h2><p>GitHub обновляет план и сверяет ленту в 00:17, 11:17, 16:17 и 19:17 по Москве. Возможны задержки.</p><p>Тестовая сборка проверяет движок на первом пилоте. Производство новых видео и автозагрузка выключены.</p><a href="https://github.com/horoooos/auto-animation-studio">Исходный код ↗</a></section></aside>
+</div></main><footer class="wrap">А ЧТО, ЕСЛИ… &nbsp; / &nbsp; СТУДИЯ МАКСА</footer>
+<script src="app.js"></script></html>

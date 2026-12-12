@@ -10,3 +10,4 @@ __pycache__/
 
 test.png
 *.sqlite*
+web/status.json
