@@ -1,6 +1,7 @@
 """Build the next issue of the public studio planner from thematic signals."""
 
 import json
+import os
 import random
 import re
 import urllib.request
@@ -229,6 +230,27 @@ def similar(title, used):
     return any(SequenceMatcher(None, norm(title), norm(x)).ratio() > 0.82 for x in used)
 
 
+class LocalEditor:
+    def create_chat_completion(self, **params):
+        keys = ["title", "hook", "place", "start", "test", "end"]
+        params["response_format"] = {
+            "type": "json_object",
+            "schema": {
+                "type": "object",
+                "properties": {k: {"type": "string"} for k in keys},
+                "required": keys,
+                "additionalProperties": False,
+            },
+        }
+        req = urllib.request.Request(
+            "http://127.0.0.1:8895/v1/chat/completions",
+            data=json.dumps(params, ensure_ascii=False).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=100) as response:
+            return json.load(response)
+
+
 def neural(llm, topic, used, seed):
     prompt = f"""Придумай оригинальный сюжет для русского мультфильма «А что, если…». Тема: {topic}. Герой Макс. Одно конкретное невозможное правило. Макс сталкивается с проблемой, проверяет правило, использует его и решает проблему. Никаких снов, магических спасений, повторов или случайных помощников. Используй простые фразы по-русски. Не повторяй темы: {used[-6:]}.
 Ответ JSON. title — вопрос начиная с «А что, если» до 85 знаков. hook — яркая надпись до 20 знаков. place — место действия. start, test, end — по одному предложению о завязке, проверке и развязке."""
@@ -245,6 +267,12 @@ def neural(llm, topic, used, seed):
             obj[k].strip() for k in ("title", "hook", "place", "start", "test", "end")
         ]
         title, hook, place, *beats = fields
+        print(
+            "Editorial candidate:",
+            repr(title[:100]),
+            len(hook),
+            [len(b) for b in beats],
+        )
         if not all(
             re.search("[а-яА-Я]", x) and not re.search(r"[a-zA-Z<>#\u4e00-\u9fff]", x)
             for x in fields
@@ -371,19 +399,8 @@ def issue_history(today, initial, store=Path("editions")):
         with ThreadPoolExecutor(3) as pool:
             sources = list(pool.map(scan, SOURCES.items()))
         llm = None
-        if Path("model.gguf").is_file():
-            try:
-                from llama_cpp import Llama
-
-                llm = Llama(
-                    model_path="model.gguf",
-                    chat_format="chatml",
-                    n_threads=4,
-                    n_ctx=3072,
-                    verbose=False,
-                )
-            except (ImportError, RuntimeError, ValueError, OSError) as exc:
-                print("::warning::Using fallback editor", repr(exc))
+        if os.getenv("EDITOR_READY") == "1":
+            llm = LocalEditor()
         used = [r["title"] for d in initial + records for r in d["items"]]
         if existing:
             issue = existing
