@@ -37,12 +37,29 @@ jobs:
         if: steps.issue.outputs.new == 'yes'
         continue-on-error: true
         run: |
-          python -m pip install 'numpy==1.26.4' 'llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.2/llama_cpp_python-0.3.2-cp312-cp312-linux_x86_64.whl#sha256=cfba7604b2fa69c81cb0abca751f7b758ea476cb23e5a2acbfa6dd0c574f67be'
-          python -c "from llama_cpp import Llama"
+          curl -fsSL --retry 2 'https://github.com/ggml-org/llama.cpp/releases/download/b6500/llama-b6500-bin-ubuntu-x64.zip' -o llama.zip
+          echo '716803084e565fe779bc2d01ea576c418be141f8fabac97509bc6d7c3cd786b2  llama.zip' | sha256sum -c -
+          unzip -qo llama.zip
+          chmod +x build/bin/llama-server
+          LD_LIBRARY_PATH=build/bin build/bin/llama-server --version
           curl --fail --location --retry 2 --max-time 180 --silent --show-error 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf' -o model.part
           echo '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  model.part' | sha256sum -c -
           mv model.part model.gguf
-      - run: python3 -m unittest test_dashboard && python3 dashboard.py
+      - name: Build editorial site
+        run: |
+          python3 -m unittest test_dashboard
+          if [ -f model.gguf ]; then
+            LD_LIBRARY_PATH=build/bin build/bin/llama-server -m model.gguf --host 127.0.0.1 --port 8895 -c 3072 -t 4 --parallel 1 > llama.log 2>&1 &
+            pid=$!
+            trap 'kill "$pid" || true' EXIT
+            for i in {1..45}; do
+              if curl -fs http://127.0.0.1:8895/health; then export EDITOR_READY=1; break; fi
+              kill -0 "$pid" || break
+              sleep 1
+            done
+            tail -8 llama.log
+          fi
+          python3 dashboard.py
       - name: Save editorial history
         run: |
           git config user.name "github-actions[bot]"

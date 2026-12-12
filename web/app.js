@@ -25,9 +25,16 @@ function plan(){
       card.append(pic,link('Открыть превью',item.cover),el('p',item.method+' · '+item.topic));
       if(item.source)card.append(link('Тема из ленты '+item.source.name,'https://www.youtube.com/watch?v='+encodeURIComponent(item.source.video)));
       const desc=el('p',item.description);desc.style.whiteSpace='pre-line';
-      card.append(el('h3','Описание'),desc,el('h3','Теги · '+item.tagCost+'/500'),el('p',item.tags.join(', ')));
+      const copyDesc=el('button','Скопировать описание');copyDesc.onclick=async()=>{try{await navigator.clipboard.writeText(item.description);copyDesc.textContent='Скопировано'}catch{copyDesc.textContent='Выдели описание выше'}};
+      card.append(el('h3','Описание'),desc,copyDesc,el('h3','Теги · '+item.tags.length+' шт. · '+item.tagCost+'/500'),el('p',item.tags.join(', ')));
       const copy=el('button','Скопировать теги');copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.tags.join(','));copy.textContent='Скопировано'}catch{copy.textContent='Выдели теги выше'}};
       card.append(copy);
+      if(item.alternative){
+        const draft=el('details',''),list=el('ol','');
+        item.alternative.beats.forEach(b=>list.append(el('li',b)));
+        draft.append(el('summary','Дополнительная идея Qwen'),el('b',item.alternative.title),list);
+        card.append(draft);
+      }
     }
     $('ideas').append(card);
   }

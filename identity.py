@@ -98,19 +98,54 @@ def cover(row, folder):
     seed = int.from_bytes(row["title"].encode(), "big") % 2147483647
     hue = random.Random(seed).choice(["4633a1", "205b89", "802157", "184d68", "514899"])
     s = sky(w, h, hue, seed)
-    x, y = (740, 902) if short else (1455, 706)
+    x, y = (744, 881) if short else (1455, 706)
     for r, k in [(339, "171439"), (321, a.B), (297, "272552")]:
         a.dot(x, y, r, k)
     kind = TOPICS[row["topic"]][1]
-    if kind == "planet":
+    text = row["title"].lower()
+    if "лун" in text:
+        a.dot(x, y, 250, "929ed0")
+        a.dot(x - 22, y - 20, 218, "e3edff")
+        for u, v, r in [
+            (-66, -134, 45),
+            (83, -106, 31),
+            (122, 48, 53),
+            (70, 140, 21),
+            (-125, 34, 32),
+        ]:
+            a.dot(x + u, y + v, r, "abbce5")
+        a.line(x - 81, y + 107, x + 100, y - 54, 52, a.N)
+        a.line(x - 81, y + 107, x + 100, y - 54, 31, a.A)
+        a.line(x - 39, y + 72, x - 9, y + 105, 27, a.A)
+        a.dot(x + 97, y - 52, 84, a.N)
+        a.dot(x + 97, y - 52, 69, a.A)
+        a.dot(x + 97, y - 52, 33, a.N)
+    elif "снег" in text or "лёд" in text:
+        for u, v, r in [(0, 0, 139), (157, 137, 48), (-131, -155, 44)]:
+            a.c.save()
+            a.c.translate(x + u, y + v)
+            for _ in range(6):
+                a.line(0, 0, 0, -r, r * 0.14, a.W)
+                for d in (-1, 1):
+                    a.line(0, -r * 0.52, d * r * 0.27, -r * 0.77, r * 0.11, a.W)
+                a.c.rotate(60)
+            a.c.restore()
+        a.label("↑", x + 153, y - 65, 171, a.A, 132)
+    elif "пирог" in text:
+        a.prop("pie", x - 24, y - 82, 1.8, 1)
+        a.prop("pie", x + 35, y + 90, 1.8, 3)
+        a.label("×2", x + 167, y + 205, 128, a.B, 190)
+    elif kind == "planet":
         planet(x, y, 189)
     else:
         a.prop(kind, x, y, 2.1, seed % 8)
     if short:
-        a.hero(377, 1333, 3.55, 0.65, 0.8, True)
+        a.hero(330, 1308, 3.22, 0.65, 0.8, True)
         a.box(149, 155, 782, 100, 50, a.A)
         a.label("А ЧТО, ЕСЛИ…", 540, 227, 71, a.N, 706)
-        lines = textwrap.wrap(row["hook"], 12)
+        lines = textwrap.wrap(row["hook"], 12, break_long_words=False)
+        if len(lines) > 2:
+            lines = [lines[0], " ".join(lines[1:])]
         for j, t in enumerate(lines):
             a.label(t, 546, 412 + j * 127, 130, a.N, 967)
             a.label(t, 540, 402 + j * 127, 130, a.W if j == 0 else a.B, 966)
