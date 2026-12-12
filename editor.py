@@ -433,7 +433,7 @@ def issue_history(today, initial, store=Path("editions")):
     target = today + timedelta(days=1)
     existing = next((d for d in records if d["day"] == str(target)), None)
     if existing is None or (
-        Path("model.gguf").is_file() and not existing.get("inference")
+        os.getenv("EDITOR_READY") == "1" and not existing.get("inference")
     ):
         with ThreadPoolExecutor(3) as pool:
             sources = list(pool.map(scan, SOURCES.items()))
