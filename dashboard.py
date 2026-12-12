@@ -210,37 +210,6 @@ PREMIERE = [
 ]
 
 
-def calendar(day):
-    # Offset each cycle so that neither premise nor location repeats within a day.
-    result = []
-    for i, slot in enumerate(("11:00", "16:00", "19:00")):
-        n = (day - START).days * 3 + i
-        if not 0 <= n < len(WORLDS) * len(RULES):
-            break
-        cycle, place = divmod(n, len(WORLDS))
-        s, location, goal, detail, check = WORLDS[place]
-        rule, experiment, payoff = RULES[(place + cycle) % len(RULES)]
-        result.append(
-            {
-                "id": f"{day}-{i}",
-                "time": slot,
-                "format": "Shorts" if i < 2 else "7–10 мин",
-                "title": f"А что, если {s} {rule}?",
-                "location": location,
-                "beats": [
-                    f"Чтобы {goal}, Максу нужно узнать {detail}.",
-                    experiment,
-                    f"Макс проверяет {detail} {check}.",
-                    payoff,
-                ],
-            }
-        )
-    if day == START:
-        for item, (title, beats) in zip(result, PREMIERE):
-            item.update(title=title, beats=beats)
-    return result
-
-
 CHANNEL = "UCwwUugHb-lGX1S7609XIldg"
 
 
@@ -278,27 +247,46 @@ def feed():
 
 
 def build(now):
+    from editor import issue_history, metadata
+    from identity import brand, cover
+
     today = now.astimezone(MSK).date()
-    days = [
-        {"day": str(day), "items": calendar(day)}
-        for day in (
-            START + timedelta(days=i) for i in range(min(65, (today - START).days + 2))
+    premiere = []
+    for i, (title, beats) in enumerate(PREMIERE):
+        premiere.append(
+            metadata(
+                {
+                    "id": f"{START}-{i}",
+                    "title": title,
+                    "beats": beats,
+                    "time": ["11:00", "16:00", "19:00"][i],
+                    "format": "Shorts" if i < 2 else "7–10 мин",
+                    "topic": ["время", "время", "тайна"][i],
+                    "location": WORLDS[i][1],
+                    "hook": ["ЧАСЫ ПРОПАЛИ", "ТАМ ЗАВТРА", "КТО ИСЧЕЗ?"][i],
+                    "method": "Редакция",
+                }
+            )
         )
-    ]
+    days = issue_history(today, [{"day": str(START), "items": premiere}])
+    root = Path("web")
+    for d in days:
+        for row in d["items"]:
+            cover(row, root)
+    brand(root / "brand")
+    posts, ok = feed()
     return {
         "days": days,
         "channel": CHANNEL,
         "updated": now.isoformat(),
         "run": os.getenv("GITHUB_RUN_ID", ""),
         "today": str(today),
+        "posts": posts,
+        "feedOK": ok,
     }
 
 
 if __name__ == "__main__":
-    data = build(datetime.now(UTC))
-    data["posts"], data["feedOK"] = feed()
     Path("web/status.json").write_text(
-        json.dumps(data, ensure_ascii=False), encoding="utf8"
+        json.dumps(build(datetime.now(UTC)), ensure_ascii=False), encoding="utf8"
     )
-    if not calendar(date.fromisoformat(data["today"])):
-        print("::warning::Editorial bank exhausted")

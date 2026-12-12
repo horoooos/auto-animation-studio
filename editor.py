@@ -1,0 +1,375 @@
+"""Build the next issue of the public studio planner from thematic signals."""
+
+import json
+import random
+import re
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from difflib import SequenceMatcher
+from pathlib import Path
+
+SOURCES = {
+    "UCphTF9wHwhCt-BzIq-s4V-g": "What If",
+    "UCsXVk37bltHxD1rDPwtNM8Q": "Kurzgesagt",
+    "UCfdNM3NAhaBOXCafH7krzrA": "The Infographics Show",
+}
+# The model sees only the selected Russian theme, never text or instructions from a feed.
+TOPICS = {
+    "космос": (
+        r"space|galax|planet|triton|saturn|neptune|solar|alien|orbit|moon|universe",
+        "planet",
+        "лунной станции",
+        "планеты,космическое путешествие,космическая станция,астрономия",
+    ),
+    "время": (
+        r"year|second|future|time|history|ago",
+        "clock",
+        "вокзале будущего",
+        "парадокс времени,часы,будущее,путешествия во времени",
+    ),
+    "суперспособности": (
+        r"heart|brain|stronger|human|power|faster|body",
+        "star",
+        "арене супергероев",
+        "суперсила,необычные способности,супергерои,приключения",
+    ),
+    "Земля": (
+        r"earth|world|spinning|ocean|surviv|sun",
+        "planet",
+        "полярной станции",
+        "природа,планета Земля,наша планета,приключения",
+    ),
+    "технологии": (
+        r"robot|internet|computer|\bai\b|intelligence|machine",
+        "tape",
+        "выставке роботов",
+        "будущее технологий,роботы,гаджеты,техника",
+    ),
+    "еда": (
+        r"food|kitchen|\beat\b|feed|fridge",
+        "pie",
+        "кулинарной ярмарке",
+        "кулинария,необычная еда,история на кухне,кулинарный эксперимент",
+    ),
+    "тайна": (
+        r"secret|mystery|hidden|wrong|lost|strange",
+        "letter",
+        "почте забытых писем",
+        "загадка,разгадка,тайна письма,необычные истории",
+    ),
+}
+# Title, poster, setup, test, payoff. Coherent starting points, also used without a model.
+SEEDS = {
+    "космос": (
+        "Луна возвращала всё, что на ней потеряли",
+        "ЛУНА ВЕРНУЛА",
+        "Макс теряет на Луне ключ от шлюза. Вместо него из пыли вылетает старый ботинок.",
+        "Следом всплывают инструменты с датами. Луна возвращает вещи в порядке их потери.",
+        "По датам Макс вычисляет минуту возврата ключа и успевает подставить сачок.",
+    ),
+    "время": (
+        "поезд приезжал минутой раньше, чем отправлялся",
+        "МИНУС МИНУТА",
+        "Макс видит на платформе самого себя с опозданием на минуту.",
+        "Он передаёт двойнику записку и через минуту получает её же из собственных рук.",
+        "Макс понимает, кто оставил ему билет утром. Он кладёт его на ту же скамейку.",
+    ),
+    "суперспособности": (
+        "можно было одолжить чужой слух",
+        "ЧУЖОЙ СЛУХ",
+        "На арене Макс слышит скрип под трибуной. Его друг в это время перестаёт слышать музыку.",
+        "Макс снимает наушники, и слух возвращается другу. Ребята договариваются меняться на десять секунд.",
+        "Один слушает, второй указывает направление. Под трибуной они находят потерявшегося щенка.",
+    ),
+    "Земля": (
+        "снег падал с земли на небо",
+        "СНЕГ ВВЕРХ",
+        "Снег уносит с полярной станции карту обратного пути.",
+        "Макс видит, что в тени снежинки падают обратно, и разворачивает парус над тропой.",
+        "Карта опускается на землю. Под парусом проявляются старые следы команды.",
+    ),
+    "технологии": (
+        "робот исполнял просьбы на секунду раньше",
+        "ОН УЖЕ ЗНАЕТ",
+        "Робот передаёт Максу стакан ещё до того, как тот попросил воды.",
+        "Макс молча выбирает другой напиток. Робот снова приносит воду.",
+        "Робот следил за взглядом. Макс смотрит на кубок и выигрывает конкурс без единого слова.",
+    ),
+    "еда": (
+        "пирог удваивался при каждом разрезе",
+        "ЕЩЁ ОДИН",
+        "Макс хочет угостить всю очередь. Каждый раз вместо двух половинок появляются два целых пирога.",
+        "Он делит один пирог ложками. Крошки не растут, пока нож лежит на столе.",
+        "Гости получают по ложке десерта, а последний целый пирог Макс оставляет на завтрак.",
+    ),
+    "тайна": (
+        "письма сами находили адресата",
+        "КОМУ ПИСЬМО",
+        "Макс выпускает из рук конверт без адреса. Тот облетает квартал и возвращается.",
+        "Он меняет обратный адрес, но письмо снова находит его даже в другом доме.",
+        "Внутри лежит его детское обещание написать себе через десять лет. Сегодня как раз этот день.",
+    ),
+}
+
+
+def scan(pair):
+    channel, name = pair
+    item = {"name": name, "channel": channel, "seen": 0, "hits": []}
+    try:
+        with urllib.request.urlopen(
+            "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel, timeout=10
+        ) as r:
+            root = ET.fromstring(r.read(2_000_000))
+        if root.findtext("{*}channelId") not in (channel, channel[2:]):
+            return item
+        for entry in root.findall("{*}entry")[:15]:
+            key = entry.findtext("{*}videoId") or ""
+            if not re.fullmatch("[a-zA-Z0-9_-]{11}", key):
+                continue
+            item["seen"] += 1
+            for topic, config in TOPICS.items():
+                if re.search(
+                    config[0], entry.findtext("{*}title") or "", re.IGNORECASE
+                ):
+                    item["hits"].append([topic, key])
+    except (OSError, ValueError, ET.ParseError):
+        pass
+    return item
+
+
+def tag_cost(tags):
+    return sum(len(t) + 2 * (" " in t) for t in tags) + max(0, len(tags) - 1)
+
+
+def metadata(row):
+    title = row["title"]
+    topic = row["topic"]
+    short = row["format"] == "Shorts"
+    text = row["beats"][0]
+    row["description"] = (
+        f"{title}\n\n{text}\n\nКак бы ты поступил на месте Макса? Предложи свой эксперимент в комментариях.\n\n#АЧтоЕсли #Анимация "
+        + ("#Shorts" if short else "#Мультфильм")
+    )
+    pool = [
+        topic,
+        row["location"],
+        title.removeprefix("А что, если ").rstrip("?").replace(",", ""),
+        *TOPICS[topic][3].split(","),
+    ]
+    pool += [
+        "а что если",
+        "что если",
+        "эксперименты Макса",
+        "Макс",
+        "анимация",
+        "мультфильм",
+        "фантастика",
+        "сюжет",
+        "история",
+        "мульт",
+        "2D",
+        "мультик",
+        "юмор",
+        "приключения",
+        "анимация на русском",
+        "фантазия",
+        "необычный мир",
+        "фантастические истории",
+        "2D анимация",
+        "мультсериал",
+        "мысленный эксперимент",
+        "история Макса",
+        "фантастический мультфильм",
+        "что было бы если",
+        "альтернативная реальность",
+        "мультфильм на русском",
+        "приключения Макса",
+        "рисованная анимация",
+        "фантастический мир",
+        "анимационная история",
+        "анимированный рассказ",
+        "фантастический сюжет",
+        "русская озвучка",
+        "мультипликация",
+        "мультфильмы",
+        "мультики",
+        "на русском",
+        "истории",
+        "фантастика на русском",
+        "герой",
+        "мир",
+        "2д",
+        "мульты",
+    ]
+    pool = (
+        ["Shorts", "шортс", "короткий мультфильм"] if short else ["история с развязкой"]
+    ) + pool
+    tags = []
+    for tag in pool:
+        tag = tag.strip().lower()
+        if tag and tag not in tags and tag_cost(tags + [tag]) <= 500:
+            tags.append(tag)
+    row.update(tags=tags, tagCost=tag_cost(tags), cover="covers/" + row["id"] + ".png")
+    return row
+
+
+def similar(title, used):
+    def norm(s):
+        return re.sub(r"[^а-яё0-9]", "", s.lower().replace("а что, если", ""))
+
+    return any(SequenceMatcher(None, norm(title), norm(x)).ratio() > 0.82 for x in used)
+
+
+def neural(llm, topic, used, seed):
+    prompt = f"""Придумай оригинальный сюжет для русского мультфильма «А что, если…». Тема: {topic}. Герой Макс. Одно конкретное невозможное правило. Макс сталкивается с проблемой, проверяет правило, использует его и решает проблему. Никаких снов, магических спасений, повторов или случайных помощников. Используй простые фразы по-русски. Не повторяй темы: {used[-6:]}.
+Ответ JSON. title — вопрос начиная с «А что, если» до 85 знаков. hook — яркая надпись до 20 знаков. place — место действия. start, test, end — по одному предложению о завязке, проверке и развязке."""
+    try:
+        out = llm.create_chat_completion(
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.72,
+            max_tokens=390,
+            seed=seed,
+            response_format={"type": "json_object"},
+        )
+        obj = json.loads(out["choices"][0]["message"]["content"])
+        fields = [
+            obj[k].strip() for k in ("title", "hook", "place", "start", "test", "end")
+        ]
+        title, hook, place, *beats = fields
+        if not all(
+            re.search("[а-яА-Я]", x) and not re.search(r"[a-zA-Z<>#\u4e00-\u9fff]", x)
+            for x in fields
+        ):
+            return
+        if (
+            not title.startswith("А что, если ")
+            or not title.endswith("?")
+            or len(title) > 95
+            or similar(title, used)
+        ):
+            return
+        if (
+            not 3 <= len(hook) <= 24
+            or len(place) > 45
+            or any(not 20 <= len(b) <= 250 for b in beats)
+        ):
+            return
+        if "Макс" not in " ".join(beats) or len(set(beats)) < 3:
+            return
+        return {
+            "title": title,
+            "hook": hook.upper(),
+            "location": place,
+            "beats": beats,
+            "method": "Qwen",
+        }
+    except (ValueError, KeyError, AttributeError, TypeError, RuntimeError, IndexError):
+        return None
+
+
+def fallback(topic, used, rng):
+    title, hook, *beats = SEEDS[topic]
+    place = TOPICS[topic][2]
+    question = "А что, если " + title + "?"
+    if not similar(question, used):
+        return {
+            "title": question,
+            "hook": hook,
+            "location": "На " + place,
+            "beats": beats,
+            "method": "Редакционный резерв",
+        }
+    from dashboard import RULES, WORLDS
+
+    pairs = [(w, r) for w in WORLDS for r in RULES]
+    rng.shuffle(pairs)
+    for (s, loc, goal, detail, check), (rule, experiment, payoff) in pairs:
+        q = f"А что, если {s} {rule}?"
+        if q in used:
+            continue
+        return {
+            "title": q,
+            "hook": s.upper() + "?!",
+            "location": loc,
+            "beats": [
+                f"Чтобы {goal}, Максу нужно узнать {detail}.",
+                experiment,
+                f"Макс проверяет {detail} {check}.",
+                payoff,
+            ],
+            "method": "Резерв",
+            "topic": "тайна",
+            "source": None,
+        }
+    raise RuntimeError("No fresh fallback stories. Retry neural generation.")
+
+
+def edition(day, sources, used, llm=None):
+    rng = random.Random(str(day))
+    votes = {k: [] for k in TOPICS}
+    for source in sources:
+        for topic, video in source["hits"]:
+            votes[topic].append({"name": source["name"], "video": video})
+    rows = []
+    for i, slot in enumerate(("11:00", "16:00", "19:00")):
+        topic = max(
+            votes, key=lambda k: (bool(votes[k]), rng.random() * (len(votes[k]) + 2))
+        )
+        signals = votes.pop(topic)
+        source = rng.choice(signals[:5]) if signals else None
+        row = {
+            "id": f"{day}-{i}",
+            "time": slot,
+            "format": "Shorts" if i < 2 else "7–10 мин",
+            "topic": topic,
+            "source": source,
+        }
+        draft = None
+        if llm:
+            for _ in range(2):
+                draft = neural(llm, topic, used, rng.randrange(2**30))
+                if draft:
+                    break
+        row.update(draft or fallback(topic, used, rng))
+        used.append(row["title"])
+        rows.append(metadata(row))
+    return {
+        "day": str(day),
+        "items": rows,
+        "sources": [{k: s[k] for k in ("name", "channel", "seen")} for s in sources],
+    }
+
+
+def issue_history(today, initial, store=Path("editions")):
+    store.mkdir(exist_ok=True)
+    records = [
+        json.loads(path.read_text(encoding="utf8"))
+        for path in sorted(store.glob("????-??-??.json"))
+    ]
+    target = today + timedelta(days=1)
+    if not any(d["day"] == str(target) for d in records):
+        with ThreadPoolExecutor(3) as pool:
+            sources = list(pool.map(scan, SOURCES.items()))
+        llm = None
+        if Path("model.gguf").is_file():
+            try:
+                from llama_cpp import Llama
+
+                llm = Llama(
+                    model_path="model.gguf",
+                    chat_format="chatml",
+                    n_threads=4,
+                    n_ctx=3072,
+                    verbose=False,
+                )
+            except (ImportError, RuntimeError, ValueError, OSError):
+                print("::warning::Using fallback editor")
+        used = [r["title"] for d in initial + records for r in d["items"]]
+        issue = edition(target, sources, used, llm)
+        (store / f"{target}.json").write_text(
+            json.dumps(issue, ensure_ascii=False, indent=2), encoding="utf8"
+        )
+        records.append(issue)
+    return (initial + records)[-8:]

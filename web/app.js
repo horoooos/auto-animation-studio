@@ -19,8 +19,20 @@ function plan(){
     name.append(el('b',item.title),el('time',item.location+' · Идея'));
     top.append(slot,name);
     item.beats.forEach(b=>beats.append(el('li',b)));
-    card.append(top,beats);$('ideas').append(card);
+    card.append(top,beats);
+    if(item.cover){
+      const pic=el('img','');pic.src=item.cover;pic.alt=item.title;pic.loading='lazy';pic.style='width:100%;max-height:350px;object-fit:contain;margin:12px auto';
+      card.append(pic,link('Открыть превью',item.cover),el('p',item.method+' · '+item.topic));
+      if(item.source)card.append(link('Тема из ленты '+item.source.name,'https://www.youtube.com/watch?v='+encodeURIComponent(item.source.video)));
+      const desc=el('p',item.description);desc.style.whiteSpace='pre-line';
+      card.append(el('h3','Описание'),desc,el('h3','Теги · '+item.tagCost+'/500'),el('p',item.tags.join(', ')));
+      const copy=el('button','Скопировать теги');copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.tags.join(','));copy.textContent='Скопировано'}catch{copy.textContent='Выдели теги выше'}};
+      card.append(copy);
+    }
+    $('ideas').append(card);
   }
+  const sources=data.days.find(d=>d.day===$('day').value)?.sources||[];
+  $('sources').textContent=sources.map(s=>s.name+' · '+s.seen).join('   /   ')||'Стартовая подборка студии';
 }
 async function status(){
  const res=await fetch('status.json',{cache:'no-store'});
@@ -35,10 +47,10 @@ async function status(){
  $('count').textContent=today?.items.length===3?'2 Shorts + 1 выпуск':'Нет плана';
  $('day').replaceChildren();
  for(const entry of [...d.days].reverse()){
-   const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • план':''));
+   const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • сегодня':entry.day>d.today?' • завтра':''));
    opt.value=entry.day;$('day').append(opt);
  }
- $('day').value=d.days.some(x=>x.day===keep)?keep:d.today;
+ $('day').value=d.days.some(x=>x.day===keep)?keep:d.days.at(-1).day;
  plan();
  $('total').textContent=d.feedOK?d.posts.length+' видео':'Нет связи';
  $('feed').textContent=d.feedOK?'Проверено '+date(d.updated):'Лента недоступна';
