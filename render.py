@@ -1,9 +1,11 @@
 import argparse
 import json
 import subprocess as sp
+import uuid
 
 import imageio_ffmpeg as ff
 import numpy as np
+import skia
 
 from art import frame
 from prepare import RATE, load
@@ -28,7 +30,7 @@ def render(ep):
     (folder / "metadata.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf8"
     )
-    video = folder / "episode.mp4"
+    video = folder / f"{uuid.uuid4().hex}.tmp.mp4"
     size = "1920x1080" if ep == 3 else "1080x1920"
     fps = 12
     args = [
@@ -39,7 +41,10 @@ def render(ep):
         "-f",
         "rawvideo",
         "-pix_fmt",
-        "bgra",
+        "bgra"
+        if skia.Surface(1, 1).makeImageSnapshot().colorType()
+        == skia.ColorType.kBGRA_8888_ColorType
+        else "rgba",
         "-s",
         size,
         "-r",
@@ -64,8 +69,6 @@ def render(ep):
         "aac",
         "-b:a",
         "128k",
-        "-movflags",
-        "+faststart",
         str(video),
     ]
     i = 0
@@ -112,7 +115,8 @@ def render(ep):
         ],
         check=True,
     )
-    print(video, duration, flush=True)
+    video.replace(folder / "episode.mp4")
+    print("Validated", ep, duration, flush=True)
 
 
 if __name__ == "__main__":
