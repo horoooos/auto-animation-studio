@@ -1,0 +1,4 @@
+imageio-ffmpeg==0.8.2
+numpy==2.5.5
+piper-tts==1.9.1
+skia-python==144.1

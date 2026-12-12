@@ -1,0 +1,481 @@
+import random
+import sys
+from math import cos, pi, sin
+
+import skia as sk
+
+N = "100f2a"
+W = "fff6df"
+A = "ffad42"
+B = "57f3d9"
+font = sk.Typeface.MakeFromName(
+    "Arial" if sys.platform == "win32" else "DejaVu Sans", sk.FontStyle.Bold()
+)
+rng = random.Random(44)
+stars = [
+    (rng.randrange(540), rng.randrange(630), rng.uniform(0.5, 2)) for _ in range(165)
+]
+
+
+def col(h):
+    return int(h, 16) | 0xFF000000
+
+
+def paint(h):
+    return sk.Paint(Color=col(h), AntiAlias=True)
+
+
+def box(x, y, w, h, r, k):
+    c.drawRoundRect(sk.Rect.MakeXYWH(x, y, w, h), r, r, paint(k))
+
+
+def dot(x, y, r, k):
+    c.drawCircle(x, y, r, paint(k))
+
+
+def line(x, y, u, v, d, k):
+    p = paint(k)
+    p.setStrokeWidth(d)
+    p.setStrokeCap(sk.Paint.kRound_Cap)
+    c.drawLine(x, y, u, v, p)
+
+
+def label(s, x, y, size, k, width=460):
+    f = sk.Font(font, size)
+    if f.measureText(s) > width:
+        f.setSize(size * width / f.measureText(s))
+    c.drawString(s, x - f.measureText(s) / 2, y, f, paint(k))
+
+
+def poly(k, *points):
+    path = sk.Path()
+    path.moveTo(*points[0])
+    for pt in points[1:]:
+        path.lineTo(*pt)
+    path.close()
+    c.drawPath(path, paint(k))
+
+
+def hero(x, y, size, t, mouth, gesture, walk=False):
+    # All shots use this one character in local coordinates.
+    skin = "ffbe89"
+    red = "ed5030"
+    orange = "ff772c"
+    hair = "24213f"
+    c.save()
+    c.translate(x, y + 3 * sin(t * 3))
+    c.scale(size, size)
+    for d in (-1, 1):
+        dx = sin(t * 7) * 23 * d if walk else 0
+        h = 167 - (max(0, d * cos(t * 7)) * 13 if walk else 0)
+        line(d * 23, 101, d * 31 + dx, h, 39, N)
+        line(d * 23, 101, d * 31 + dx, h, 26, "36385c")
+        box(d * 31 + dx - 22, h - 10, 52, 29, 12, N)
+        box(d * 31 + dx - 17, h - 5, 42, 18, 8, W)
+        box(d * 31 + dx - 14, h - 6, 19, 10, 5, B)
+    box(-60, 9, 120, 117, 30, N)
+    box(-54, 15, 108, 103, 23, red)
+    box(-45, 16, 97, 91, 22, orange)
+    for d in (-1, 1):
+        raise_hand = gesture and d == 1
+        ex = d * (69 + 6 * sin(3 * t))
+        ey = 73 + 6 * cos(3 * t)
+        px = ex + d * (33 if raise_hand else 5)
+        py = ey + (-43 + 10 * sin(t * 5) if raise_hand else 27)
+        if walk and not raise_hand:
+            px += d * 18 * cos(t * 7)
+        for k, r in [(N, 37), (red, 26), (orange, 19)]:
+            line(d * 45, 40, ex, ey, r, k)
+            line(ex, ey, px, py, r, k)
+        dot(px, py, 17, N)
+        dot(px, py, 12, skin)
+        if raise_hand:
+            line(px, py, px + 18, py - 17, 14, N)
+            line(px, py, px + 18, py - 17, 6, skin)
+    box(-65, -3, 130, 45, 21, N)
+    box(-59, 0, 118, 36, 18, red)
+    for d in [-1, 1]:
+        line(18 * d, 34, 22 * d, 59, 4, W)
+    poly(N, (4, 49), (-17, 82), (-1, 82), (-9, 103), (21, 68), (6, 68), (14, 49))
+    poly(B, (6, 54), (-10, 78), (5, 78), (1, 88), (13, 72), (1, 72), (10, 54))
+    c.save()
+    c.rotate(3 * sin(t * 2) + (-5 if gesture else 2))
+    box(-77, -121, 153, 149, 58, N)
+    box(-70, -114, 139, 135, 51, "ee855d")
+    box(-59, -108, 128, 124, 48, skin)
+    dot(-64, -30, 18, N)
+    dot(-64, -30, 12, skin)
+    # Quiff and headphones
+    for k, r in [(N, 1), (hair, 0.91)]:
+        c.save()
+        c.scale(r, r)
+        poly(
+            k,
+            (-70, -31),
+            (-92, -94),
+            (-74, -93),
+            (-95, -124),
+            (-54, -116),
+            (-58, -154),
+            (-22, -139),
+            (17, -168),
+            (16, -146),
+            (75, -153),
+            (62, -133),
+            (91, -109),
+            (70, -73),
+            (40, -94),
+            (21, -74),
+            (17, -91),
+            (-26, -65),
+            (-23, -82),
+            (-51, -65),
+        )
+        c.restore()
+    poly(
+        "484467",
+        (-61, -112),
+        (-29, -116),
+        (1, -137),
+        (-8, -119),
+        (43, -132),
+        (2, -108),
+        (-39, -98),
+    )
+    for k, w in [(N, 16), (B, 7)]:
+        p = paint(k)
+        p.setStrokeWidth(w)
+        p.setStyle(sk.Paint.kStroke_Style)
+        c.drawArc(sk.Rect.MakeXYWH(-84, -140, 158, 175), 175, 132, False, p)
+    box(-92, -65, 39, 67, 17, N)
+    box(-87, -59, 28, 55, 14, "197797")
+    box(-82, -57, 23, 47, 11, B)
+    line(-74, -43, -74, -24, 5, W)
+    for d in (-1, 1):
+        u = 13 + 29 * d
+        blink = t % 3.3 < 0.13
+        if blink:
+            line(u - 11, -40, u + 11, -40, 5, N)
+        else:
+            dot(u, -40, 17, N)
+            dot(u, -40, 14, W)
+            dot(u + 4, -39, 9, N)
+            dot(u + 6, -43, 3, W)
+        tilt = (-5 if gesture else 2) * d
+        line(u - 10, -65 + tilt, u + 9, -65 - tilt, 6, N)
+        for a in range(3):
+            dot(u - 7 + 6 * a, -17 + (a % 2) * 3, 1.8, "c0654b")
+    if mouth > 0.11:
+        box(0, -18, 27, 6 + mouth * 16, 9, N)
+        if mouth > 0.45:
+            box(6, -14 + mouth * 10, 15, 5, 3, "ff7983")
+    else:
+        line(4, -11, 19, -9, 4, N)
+        line(19, -9, 26, -13, 4, N)
+    c.restore()
+    c.restore()
+
+
+def star(x, y, r, k):
+    poly(
+        k,
+        *[
+            (
+                x + cos(i * pi / 5 - pi / 2) * r * (0.46 if i % 2 else 1),
+                y + sin(i * pi / 5 - pi / 2) * r * (0.46 if i % 2 else 1),
+            )
+            for i in range(10)
+        ],
+    )
+
+
+def prop(kind, x, y, z, t):
+    c.save()
+    c.translate(x, y + 6 * sin(t * 2))
+    c.scale(z, z)
+    c.rotate(5 * sin(t * 1.6))
+    if kind == "letter":
+        c.rotate(-9)
+        box(-110, -70, 220, 140, 11, N)
+        box(-104, -64, 208, 128, 7, "ffc688")
+        poly(W, (-103, 61), (-4, -13), (103, 61))
+        poly("e89365", (-104, -58), (0, 32), (104, -58))
+        poly(W, (-104, -63), (0, 19), (104, -63))
+        dot(0, 14, 24, "a72c48")
+        dot(0, 10, 21, "ff5339")
+        label("?", 0, 20, 29, W)
+    elif kind == "bread":
+        c.rotate(-30)
+        box(-110, -35, 220, 70, 34, N)
+        box(-104, -30, 208, 60, 30, "ca622c")
+        box(-102, -30, 202, 48, 24, A)
+        for u in (-67, -24, 19, 62):
+            line(u, -20, u + 13, 1, 11, "fff0ad")
+    elif kind == "glass":
+        box(-58, -77, 116, 158, 12, N)
+        box(-52, -71, 104, 144, 8, "d5ffff")
+        box(-47, -21, 94, 88, 6, "54b6df")
+        star(0, 10, 42, "fc483d")
+    elif kind == "clock":
+        for r, k in [(90, N), (84, A), (74, N), (69, W)]:
+            dot(0, 0, r, k)
+        for j in range(12):
+            dot(59 * sin(j * pi / 6), 59 * cos(j * pi / 6), 3, N)
+        line(0, 0, -34, 19, 7, N)
+        line(0, 0, 45 * sin(t), -45 * cos(t), 5, "ef5333")
+        dot(0, 0, 7, N)
+    elif kind == "phone":
+        box(-53, -93, 106, 186, 18, N)
+        box(-46, -86, 92, 172, 13, "35507b")
+        label("ЛЁША", 0, -43, 18, W)
+        dot(0, 34, 24, B)
+        line(-8, 26, 8, 42, 8, N)
+        for d in [-1, 1]:
+            for j in range(2):
+                u = d * (65 + j * 14)
+                line(u, -15, u + d * 6, 0, 5, B)
+                line(u + d * 6, 0, u, 15, 5, B)
+    elif kind == "tape":
+        box(-106, -63, 212, 126, 12, N)
+        box(-99, -56, 198, 112, 9, "ff7642")
+        box(-87, -42, 174, 70, 6, W)
+        for d in (-1, 1):
+            dot(d * 47, -6, 26, N)
+            for j in range(6):
+                a = j * pi / 3 + t * 2
+                dot(d * 47 + 14 * cos(a), -6 + 14 * sin(a), 4, B)
+        box(-60, 36, 120, 14, 5, N)
+    elif kind == "pie":
+        box(-102, 25, 204, 21, 10, N)
+        box(-94, -17, 188, 51, 19, "b64437")
+        box(-99, -33, 198, 46, 19, A)
+        for j in range(-2, 3):
+            line(31 * j, -24, 31 * j + 13, -7, 7, "ae502d")
+        for d in [-1, 0, 1]:
+            u = 40 * d + sin(4 * t + d) * 6
+            line(u, -50, u + 5, -68, 5, W)
+    elif kind == "star":
+        c.rotate(15 * t)
+        for j in range(10):
+            a = pi * j / 5
+            line(96 * cos(a), 96 * sin(a), 119 * cos(a), 119 * sin(a), 5, A)
+        star(0, 0, 97, N)
+        star(0, 0, 86, A)
+        star(0, -4, 68, "fff598")
+    elif kind == "shadow":
+        c.rotate(sin(t * 4) * 17)
+        dot(0, -44, 67, N)
+        poly(
+            N,
+            (-65, -58),
+            (-84, -101),
+            (-41, -90),
+            (-34, -126),
+            (4, -98),
+            (53, -125),
+            (50, -75),
+        )
+        box(-47, 5, 94, 94, 33, N)
+        for d in [-1, 1]:
+            dot(23 * d, -46, 8, W)
+            line(d * 32, 42, d * 73, 12 + sin(5 * t) * 21, 22, N)
+            line(d * 23, 80, d * 40, 129, 24, N)
+    c.restore()
+
+
+backgrounds = {}
+
+
+def frame(ep, chapter, heading, title, t, i, who, mouth, caption, cover=False, scale=2):
+    global c
+    wide = ep == 3
+    w, h = (960, 540) if wide else (540, 960)
+    surf = sk.Surface(w * scale, h * scale)
+    c = surf.getCanvas()
+    c.scale(scale, scale)
+    sky, horizon, tower, lit = [
+        ("1b1947", "fe7555", "412453", "ffcf83"),
+        ("08173d", "4657cb", "181e55", "7dd9ff"),
+        ("112b51", "30b7bd", "164568", "91ffe6"),
+        ("34225c", "f19099", "532759", "ffcc8a"),
+    ][(chapter + ep - 1) % 4]
+    key = (ep, chapter, scale, cover)
+    if wide and key in backgrounds:
+        surf.writePixels(backgrounds[key], 0, 0)
+    else:
+        p = sk.Paint()
+        p.setShader(
+            sk.GradientShader.MakeLinear(
+                [(0, 0), (0, h * 0.8)], [col(sky), col(horizon)]
+            )
+        )
+        c.drawPaint(p)
+        for x, y, r in stars:
+            dot(x * w / 540, y * h / 950, r * (0.72 + 0.24 * sin(t * 3 + y)), W)
+        dot(w * 0.76, h * 0.35, 103 if wide else 81, lit)
+        for layer in (0, 1):
+            for j in range(-1, w // 60 + 3):
+                u = j * 60 - 28 + 26 * sin(t * 0.15 + layer)
+                top = h * (0.62 + layer * 0.13) - ((j * 73 + chapter * 17) % 125)
+                k = tower if not layer else N
+                box(u, top, 61, h, 2, k)
+                if j % 3 == 0:
+                    line(u + 30, top, u + 30, top - 23, 3, k)
+                for a in range(3):
+                    for b in range(4):
+                        if (a + b + j) % 3:
+                            box(
+                                u + 9 + a * 16,
+                                top + 14 + b * 19,
+                                6,
+                                9,
+                                1,
+                                lit if not layer else tower,
+                            )
+        if wide:
+            if not cover:
+                scenery(chapter, lit, tower)
+            backgrounds.clear()
+            backgrounds[key] = surf.makeImageSnapshot().bitmap()
+    if wide and not cover and chapter in (6, 7, 9):
+        u = (t * 80) % 1600 - 720
+        box(u, 241, 700, 110, 24, "a5d7e3")
+        box(u, 313, 700, 12, 2, "fc5431")
+        for j in range(10):
+            box(u + 16 + j * 68, 258, 54, 42, 6, N)
+    ground = 405 if wide else 710
+    box(0, ground, w, h, 0, N)
+    line(0, ground, w, ground, 5, lit)
+    if wide:
+        kind = [
+            "letter",
+            "bread",
+            "letter",
+            "glass",
+            "glass",
+            "pie",
+            "phone",
+            "clock",
+            "letter",
+            "letter",
+            "tape",
+            "bread",
+            "clock",
+            "phone",
+            "pie",
+            "letter",
+        ][chapter]
+    else:
+        kind = "shadow" if ep == 1 else "star"
+    if cover:
+        if wide:
+            hero(193, 349, 1.5, t, 0.65, True)
+            prop(kind, 745, 323, 1.45, t)
+            label(title, 630, 111, 54, N, 610)
+            label(title, 627, 106, 54, W, 610)
+        else:
+            prop(kind, 381, 344, 0.93, t)
+            hero(185, 499, 1.43, t, 0.61, True)
+            for j, s in enumerate(title.split()):
+                label(s, 270, 115 + j * 68, 69, N)
+                label(s, 267, 111 + j * 68, 69, W if not j else A)
+            label("А ЧТО, ЕСЛИ…", 270, 855, 31, B)
+    else:
+        focus = i % 5
+        if wide:
+            size = [0.98, 1.42, 0.98, 1.6, 0.94][focus]
+            x = [245, 202, 162, 211, 301][focus] + (
+                15 * sin(t * 2) if focus == 4 else 0
+            )
+            y = ground - 185 * size if size <= 1.1 else 337
+            prop(
+                kind,
+                [680, 694, 637, 690, 679][focus],
+                232,
+                [1, 1.23, 1.63, 0.93, 1.19][focus],
+                t,
+            )
+            if chapter in (8, 9) and i % 2 == 0:
+                prop("letter", 494, 306, 0.66, t + 1)
+        else:
+            size = [1.22, 1.58, 1.09, 1.43, 1.15][focus]
+            x = 181 + 12 * sin(t)
+            y = ground - 180 * size if size < 1.3 else 561
+            prop(kind, 373, 251, 0.9, t)
+        hero(x, y, size, t, mouth if not who else 0, focus in [0, 2, 3], focus == 4)
+        box(0, ground + 3, w, h, 0, N)
+        label("А ЧТО, ЕСЛИ…", 133 if wide else 270, 47 if wide else 72, 21, B)
+        if wide:
+            label(f"{chapter + 1:02}   /   " + heading.upper(), 710, 47, 19, W, 445)
+        if who:
+            box(w - 202, ground - 46, 170, 34, 17, N)
+            label("ЗА КАДРОМ" if ep != 3 else "В ЭФИРЕ", w - 117, ground - 23, 15, B)
+        words = caption.split()
+        limit = 48 if wide else 23
+        rows = [caption]
+        if len(caption) > limit:
+            mid = min(
+                range(1, len(words)),
+                key=lambda a: abs(len(" ".join(words[:a])) - len(caption) / 2),
+            )
+            rows = [" ".join(words[:mid]), " ".join(words[mid:])]
+        for j, s in enumerate(rows):
+            label(
+                s,
+                w / 2,
+                ground + (76 if wide else 84) + (j - (len(rows) - 1) / 2) * 38,
+                29 if wide else 31,
+                B if who else W,
+                w - 72,
+            )
+    return surf.makeImageSnapshot()
+
+
+def scenery(chapter, lit, tower):
+    if chapter in (1, 5, 11, 15):
+        for j in range(16):
+            box(j * 60, 65, 60, 55, 0, "de4b37" if j % 2 else W)
+            box(j * 60, 91, 60, 50, 24, "de4b37" if j % 2 else W)
+        box(403, 82, 314, 64, 12, N)
+        label("РАДИО КУХНИ" if chapter == 15 else "БУЛОЧНАЯ", 560, 124, 27, A)
+        box(0, 291, 960, 126, 0, "77384a")
+        for u in range(0, 970, 108):
+            box(u, 292, 102, 108, 7, "482743")
+            for n in range(3):
+                box(u + 10, 308 + n * 27, 82, 18, 9, "df8748")
+                for d in range(3):
+                    line(
+                        u + 23 + d * 23,
+                        311 + n * 27,
+                        u + 28 + d * 23,
+                        318 + n * 27,
+                        3,
+                        "ffdc8d",
+                    )
+        box(0, 282, 960, 16, 5, "ffd187")
+    elif chapter in (6, 7, 8, 9, 13, 14):
+        box(0, 64, 960, 29, 3, N)
+        for u in range(0, 970, 225):
+            line(u, 83, u, 410, 19, N)
+            line(u, 155, u + 70, 87, 11, N)
+            line(u, 155, u - 70, 87, 11, N)
+        box(376, 74, 236, 63, 8, "15213c")
+        label("ВОКЗАЛ  •  02" if chapter >= 13 else "ВОКЗАЛ  •  01", 494, 114, 22, W)
+    elif chapter in (0, 2, 3, 4, 10, 12):
+        box(0, 67, 960, 20, 0, tower)
+        for x in (0, 840):
+            box(x, 68, 120, 349, 2, "713e68")
+            for k in range(4):
+                box(x + k * 32, 68, 15, 349, 7, "8b4979")
+        box(390, 85, 18, 320, 0, tower)
+        box(100, 185, 740, 14, 0, tower)
+        box(0, 342, 960, 70, 0, "6f3b4e")
+        box(0, 338, 960, 11, 0, "e89761")
+        for j in range(5):
+            box(406 + j * 33, 270 + j * 6, 27, 68 - j * 6, 3, [W, A, B][j % 3])
+            line(411 + j * 33, 322, 427 + j * 33, 322, 4, tower)
+        if chapter in (2, 3, 12):
+            box(528, 106, 267, 223, 20, N)
+            box(536, 114, 251, 207, 14, "287fbf")
+            box(548, 126, 227, 183, 12, "194979")
+            dot(753, 213, 10, A)

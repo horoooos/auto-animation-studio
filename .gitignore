@@ -1,0 +1,12 @@
+.venv/
+voices/
+out/
+__pycache__/
+*.log
+.env*
+*.zip
+*secret*
+*token*
+
+test.png
+*.sqlite*
