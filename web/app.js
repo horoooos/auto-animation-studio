@@ -61,9 +61,13 @@ async function logs(){
    row.append(el('span',state(r),r.status!=='completed'?'warn':r.conclusion==='success'?'':'bad'),link((r.name==='Test studio'?'Тест видео':'Сборка сайта')+' #'+r.run_number,'https://github.com/'+repo+'/actions/runs/'+r.id),el('time',date(r.created_at)+' МСК'));
    $('runs').append(row);
  }
- const test=rows.find(r=>r.name==='Test studio');
+ let test=rows.find(r=>r.name==='Test studio');
+ if(!test){
+   const last=await fetch('https://api.github.com/repos/'+repo+'/actions/workflows/test.yml/runs?branch=main&per_page=1');
+   if(last.ok)test=(await last.json()).workflow_runs[0];
+ }
  $('ci').textContent=test?state(test):'Нет данных';
- $('ciTime').textContent=test?date(test.updated_at)+' · пилот №1':'Нет теста в последних запусках';
+ $('ciTime').replaceChildren(test?link(date(test.updated_at)+' · пилот №1','https://github.com/'+repo+'/actions/runs/'+test.id):'Нет сведений о тесте');
 }
 async function refresh(){
  $('refresh').disabled=true;

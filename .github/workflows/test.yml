@@ -1,5 +1,16 @@
 name: Test studio
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths:
+      - art.py
+      - prepare.py
+      - render.py
+      - sound.py
+      - ideas.py
+      - test_studio.py
+      - requirements.txt
+      - 'stories/**'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

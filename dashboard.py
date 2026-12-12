@@ -5,7 +5,7 @@ import os
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 START = date(2026, 12, 12)
@@ -178,6 +178,38 @@ RULES = [
 ]
 
 
+PREMIERE = [
+    (
+        "А что, если часы видны только в темноте?",
+        [
+            "На вокзале сменили расписание. Макс должен успеть на последний поезд, но все циферблаты пусты.",
+            "В тени проходящего поезда на секунду вспыхивают цифры. Макс накрывает часы курткой и видит время.",
+            "На посадку осталась минута. У кассы спорят пассажиры, которые тоже не видят часы.",
+            "Макс надевает на часы картонную коробку с прорезью. Теперь видят все. В вагон он прыгает последним.",
+        ],
+    ),
+    (
+        "А что, если за дверью отеля уже завтра?",
+        [
+            "Макс слышит из номера собственный голос. Через щель он видит себя за завтраком в пятницу. Сегодня четверг.",
+            "Он просовывает под дверь чистый лист. С той стороны лист возвращается с пятном от варенья и запиской о цене лишней ночи.",
+            "Если переступить порог, он пропустит сегодняшний концерт. Макс оставляет чемодан у администратора и идёт прямо в зал.",
+            "Утром он заселяется. Под дверью шуршит листок. Макс ставит на него банку варенья и пишет вчерашнему себе, сколько стоит лишняя ночь.",
+        ],
+    ),
+    (
+        "А что, если семейные фото стираются при каждом взгляде?",
+        [
+            "К юбилею бабушки Макс хочет восстановить семейную фотографию. При каждом взгляде на снимок с неё исчезает один человек.",
+            "На соседнем снимке он проверяет правило. Камера в закрытом альбоме ничего не меняет. Стоит Максу заглянуть, фигура исчезает.",
+            "В темноте он кладёт мини-камеру между страницами и включает съёмку по таймеру со вспышкой. На копии остались только те, кого он ещё не успел стереть.",
+            "Вместо того чтобы снова открыть альбом, Макс просит бабушку вспомнить, кто где стоял. За каждым пустым местом оказывается история.",
+            "По подсказкам бабушки Макс находит тех, кто живёт рядом, и приглашает их на юбилей. В финале семья заново собирается на той же лестнице, а старый альбом остаётся закрытым.",
+        ],
+    ),
+]
+
+
 def calendar(day):
     # Offset each cycle so that neither premise nor location repeats within a day.
     result = []
@@ -189,20 +221,23 @@ def calendar(day):
         s, location, goal, detail, check = WORLDS[place]
         rule, experiment, payoff = RULES[(place + cycle) % len(RULES)]
         result.append(
-            dict(
-                id=f"{day}-{i}",
-                time=slot,
-                format="Shorts" if i < 2 else "7–10 мин",
-                title=f"А что, если {s} {rule}?",
-                location=location,
-                beats=[
+            {
+                "id": f"{day}-{i}",
+                "time": slot,
+                "format": "Shorts" if i < 2 else "7–10 мин",
+                "title": f"А что, если {s} {rule}?",
+                "location": location,
+                "beats": [
                     f"Чтобы {goal}, Максу нужно узнать {detail}.",
                     experiment,
                     f"Макс проверяет {detail} {check}.",
                     payoff,
                 ],
-            )
+            }
         )
+    if day == START:
+        for item, (title, beats) in zip(result, PREMIERE):
+            item.update(title=title, beats=beats)
     return result
 
 
@@ -223,7 +258,11 @@ def parse_feed(raw):
             continue
         stamp = datetime.fromisoformat(row.findtext("{*}published")).astimezone(MSK)
         posts.append(
-            dict(video=video, title=row.findtext("{*}title"), date=stamp.isoformat())
+            {
+                "video": video,
+                "title": row.findtext("{*}title"),
+                "date": stamp.isoformat(),
+            }
         )
     return posts
 
@@ -241,22 +280,22 @@ def feed():
 def build(now):
     today = now.astimezone(MSK).date()
     days = [
-        dict(day=str(day), items=calendar(day))
+        {"day": str(day), "items": calendar(day)}
         for day in (
             START + timedelta(days=i) for i in range(min(65, (today - START).days + 2))
         )
     ]
-    return dict(
-        days=days,
-        channel=CHANNEL,
-        updated=now.isoformat(),
-        run=os.getenv("GITHUB_RUN_ID", ""),
-        today=str(today),
-    )
+    return {
+        "days": days,
+        "channel": CHANNEL,
+        "updated": now.isoformat(),
+        "run": os.getenv("GITHUB_RUN_ID", ""),
+        "today": str(today),
+    }
 
 
 if __name__ == "__main__":
-    data = build(datetime.now(timezone.utc))
+    data = build(datetime.now(UTC))
     data["posts"], data["feedOK"] = feed()
     Path("web/status.json").write_text(
         json.dumps(data, ensure_ascii=False), encoding="utf8"
