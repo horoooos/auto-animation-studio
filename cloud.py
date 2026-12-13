@@ -1,0 +1,198 @@
+"""Only today's public studio edition. No client-supplied scripts or URLs."""
+import json, os, re, sys, threading, subprocess, urllib.request, shutil
+from datetime import datetime, timezone, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path("/tmp/episodes")
+URL = "https://raw.githubusercontent.com/horoooos/auto-animation-studio/main/editions/"
+lock = threading.Lock()
+jobs = {}
+
+
+def today():
+    return str(datetime.now(timezone(timedelta(hours=3))).date())
+
+
+def script(row, slot):
+    assert (row["format"] == "Shorts") == (slot < 2)
+    if row.get("script"):
+        lines = row["script"]
+    elif slot < 2:
+        lines = [row["title"]]
+        for i, beat in enumerate(row["beats"]):
+            lines += [(">" if i == 1 else "") + s for s in re.split(r"(?<=[.!?])\s+", beat)]
+    else:
+        raise ValueError("Long script missing")
+    count = len(" ".join(lines).split())
+    if not (55 <= count <= 112 if slot < 2 else 950 <= count <= 1320):
+        raise ValueError("Script length")
+    return [(int(s.startswith(">")), s.lstrip(">")) for s in lines]
+
+
+def movie(folder, slot):
+    import numpy as np
+    import imageio_ffmpeg as ff
+    import art as a
+    import identity
+    from editor import TOPICS
+    from sound import RATE
+    from math import sin, cos
+    row = json.loads((folder/"info.json").read_text())
+    identity.cover(dict(row, cover="cover.png"), folder)
+    voice = np.load(folder/"voice.npy", mmap_mode="r")
+    cues = json.loads((folder/"cues.json").read_text())
+    duration = len(voice)/RATE
+    wide = slot == 2
+    if not (420 <= duration <= 600 if wide else 30 <= duration <= 60):
+        raise ValueError(f"Duration {duration}")
+    w,h = (960,540) if wide else (540,960)
+    fps = 12
+    surface = a.sk.Surface(w,h)
+    pix = "bgra" if surface.makeImageSnapshot().colorType()==a.sk.ColorType.kBGRA_8888_ColorType else "rgba"
+    exe = ff.get_ffmpeg_exe()
+    output = str(folder/"episode.mp4")
+    cmd = [exe,"-loglevel","error","-y","-f","rawvideo","-pix_fmt",pix,"-s",f"{w}x{h}","-r",str(fps),"-i","-","-i",str(folder/"mix.wav"),"-c:v","libx264","-threads","1","-preset","veryfast","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","96k","-movflags","+faststart",output]
+    title = row["title"].lower()
+    i = 0
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as p:
+        for n in range(round(duration*fps)):
+            t=n/fps
+            if i+1<len(cues) and t>=cues[i+1][0]:
+                i+=1
+            start,end,who,line=cues[i]
+            u=max(0,min(1,(t-start)/max(.01,end-start)))
+            a.c=c=surface.getCanvas()
+            c.clear(a.col("161c43" if "снег" not in title else "365688"))
+            for x,y,r in a.stars[:70]:
+                a.dot((x-t*3)%w,y*h/850,r,a.W)
+            floor=405 if wide else 710
+            c.save()
+            c.translate(10*sin(t*.5),0)
+            x,y=(670,216) if wide else (352,290)
+            if "лун" in title:
+                a.dot(x,y,112,"cbcfea")
+                for dx,dy in [(46,53),(-74,15),(-20,-64)]:
+                    a.dot(x+dx,y+dy,21,"afb0d6")
+                yy=y+70-119*abs(sin(t*1.6))
+                if "монет" in line:
+                    a.dot(x,yy,21,a.A)
+                else:
+                    a.line(x-42,yy+22,x+34,yy-21,15,a.A)
+                    a.line(x-33,yy+18,x-22,yy+35,12,a.A)
+                    a.dot(x+38,yy-24,24,a.A)
+                    a.dot(x+38,yy-24,12,a.N)
+                if i>=2:
+                    a.box(x-22,y+80,62,81,12,a.N)
+                    a.box(x-80,y+134,120,38,12,a.N)
+            elif "снег" in title:
+                down = i>=len(cues)-3
+                a.line(x+64,180,x+64,floor,10,a.N)
+                if not down:
+                    a.poly("6389ab",(x+54,189),(0,floor),(x+50,floor))
+                a.dot(x+64,185,24,a.N if down else a.A)
+                for k in range(65):
+                    a.dot((k*41+15*sin(k+t))%w,110+(k*81+(1 if down else -1)*t*88)%(floor-110),3,a.W)
+                a.prop("letter",x-40,230+60*sin(t) if not down else floor-98,.74,t)
+            else:
+                kind=TOPICS[row["topic"]][1]
+                if kind=="planet":
+                    identity.planet(x,y,105)
+                else:
+                    a.prop(kind,x,y+12*sin(t),1+.12*sin(t),t)
+            samples=voice[int(t*RATE):int((t+.07)*RATE)]
+            mouth=min(1.,np.sqrt(np.mean(samples**2))*10)
+            size=(1.03 if wide else 1.24)+.05*cos(t)
+            a.hero((222 if wide else 154)+24*sin(.8*t),floor-size*181,size,t,0 if who else mouth,i%2==0,i%4==1)
+            c.restore()
+            a.box(0,floor,w,h-floor,0,a.N)
+            a.label(row["hook"],w/2,80,40,a.A,w-55)
+            words=line.split()
+            group=7 if wide else 4
+            j=(min(len(words)-1,int(u*len(words)))//group)*group
+            a.label(" ".join(words[j:j+group]),w/2,floor+81,39,a.B if who else a.W,w-44)
+            a.box(0,h-11,w*t/duration,11,0,a.B)
+            p.stdin.write(surface.makeImageSnapshot().tobytes())
+    if p.returncode:
+        raise RuntimeError("Encoder failed")
+    subprocess.run([exe,"-v","error","-xerror","-threads","1","-i",output,"-map","0:v","-map","0:a","-f","null","-"],check=True)
+    (folder/"duration").write_text(str(round(duration,2)))
+
+
+def run(key,slot):
+    folder=ROOT/key
+    try:
+        folder.mkdir(parents=True,exist_ok=True)
+        with urllib.request.urlopen(URL+key[:10]+".json",timeout=25) as f:
+            data=json.load(f)
+        row=data["items"][slot]
+        if data["day"]!=key[:10] or row["id"]!=key or key[:10]<'2026-12-13':
+            raise ValueError("Invalid day")
+        script(row,slot)
+        (folder/"info.json").write_text(json.dumps(row,ensure_ascii=False))
+        for phase in ("voice","movie"):
+            jobs[key]=phase
+            subprocess.run([sys.executable,__file__,phase,key,str(slot)],check=True,timeout=5400)
+        jobs[key]="ready"
+    except Exception as e:
+        print(key,repr(e),flush=True)
+        jobs[key]="failed"
+    finally:
+        for name in ("voice.npy","mix.wav"):
+            (folder/name).unlink(missing_ok=True)
+        lock.release()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self,data,code=200):
+        body=json.dumps(data,ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type","application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin","https://horoooos.github.io")
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        m=re.fullmatch(r"/build/([012])",self.path)
+        if not m:
+            return self.send({},404)
+        key=today()+"-"+m[1]
+        if jobs.get(key) or not lock.acquire(False):
+            return self.send({"state":jobs.get(key,"busy")})
+        jobs[key]="queued"
+        threading.Thread(target=run,args=(key,int(m[1])),daemon=True).start()
+        self.send({"state":"queued"},202)
+
+    def do_GET(self):
+        if self.path=="/":
+            return self.send({"day":today(),"jobs":jobs})
+        m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[012])/(episode.mp4|cover.png|info.json|duration|captions.srt)",self.path)
+        if not m or jobs.get(m[1])!="ready":
+            return self.send({},404)
+        path=ROOT/m[1]/m[2]
+        self.send_response(200)
+        self.send_header("Content-Type",{"mp4":"video/mp4","png":"image/png","json":"application/json"}.get(path.suffix[1:],"text/plain; charset=utf-8"))
+        self.send_header("Content-Length",str(path.stat().st_size))
+        self.end_headers()
+        with path.open("rb") as f:
+            shutil.copyfileobj(f,self.wfile)
+
+
+if __name__=="__main__":
+    if len(sys.argv)==1:
+        ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","10000"))),Handler).serve_forever()
+    else:
+        phase,key,slot=sys.argv[1:]
+        folder=ROOT/key
+        if phase=="voice":
+            import numpy as np
+            from sound import mix
+            row=json.loads((folder/"info.json").read_text())
+            lines=script(row,int(slot))
+            cues,v=mix(lines,folder,1.1 if slot=="2" else 1.07)
+            np.save(folder/"voice.npy",v.astype("float32"))
+            (folder/"cues.json").write_text(json.dumps(cues))
+        else:
+            movie(folder,int(slot))
