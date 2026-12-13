@@ -16,10 +16,12 @@ function plan(){
   for(const item of rows){
     const card=el('details',''),top=el('summary',''),slot=el('div',''),name=el('div',''),beats=el('ol','');
     slot.append(el('time',item.time),el('span',item.format));
-    name.append(el('b',item.title),el('time',item.location+' · Идея'));
+    name.append(el('b',item.title),el('time',item.location+' · '+(item.reviewed&&item.script?'Сценарий готов':'Идея')));
     top.append(slot,name);
     item.beats.forEach(b=>beats.append(el('li',b)));
     card.append(top,beats);
+    const post=data.posts.find(p=>p.title===item.title);
+    if(post)card.append(link('Найдено в ленте YouTube','https://www.youtube.com/watch?v='+encodeURIComponent(post.video)));
     if(item.cover){
       const pic=el('img','');pic.src=item.cover;pic.alt=item.title;pic.loading='lazy';pic.style='width:100%;max-height:350px;object-fit:contain;margin:12px auto';
       card.append(pic,link('Открыть превью',item.cover),el('p',item.method+' · '+item.topic));
@@ -50,7 +52,7 @@ async function status(){
  const keep=$('day').value;data=d;
  $('update').textContent='План обновлён '+date(d.updated)+' МСК';
  const stale=Date.now()-Date.parse(d.updated)>13*3600000;
- $('flags').replaceChildren(el('span',stale?'План устарел':'План собран',stale?'warn':''),el('span','Автозагрузка выключена','warn'));
+ $('flags').replaceChildren(el('span',stale?'План устарел':'План собран',stale?'warn':''),el('span',d.feedOK&&d.posts.length?'Есть видео в ленте':'Публикации не подтверждены','warn'));
  const today=d.days.find(day=>day.day===d.today);
  $('count').textContent=today?.items.length===3?'2 Shorts + 1 выпуск':'Нет плана';
  $('day').replaceChildren();
@@ -113,7 +115,7 @@ async function renderStatus(slot){
     const id=day+'-'+i, state=jobs[id], target=cloud+'/'+id+'/';
     box.append(el('p',row.title));
     if(state==='ready'){
-      box.append(link('Смотреть MP4',target+'episode.mp4'),el('br',''),link('Субтитры',target+'captions.srt'));
+      box.append(link('Смотреть MP4',target+'episode.mp4'),el('br',''),link('Обложка',target+'cover.png'),el('br',''),link('Субтитры',target+'captions.srt'));
     }else if(state){
       box.append(el('span',({queued:'В очереди',voice:'Озвучка',movie:'Анимация',failed:'Ошибка сборки'})[state]||state));
     }else if(row.script||i<2){
