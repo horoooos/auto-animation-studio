@@ -232,7 +232,7 @@ def similar(title, used):
 
 class LocalEditor:
     def create_chat_completion(self, **params):
-        keys = ["title", "hook", "place", "start", "test", "end"]
+        keys = params.pop("fields", ["title", "hook", "place", "start", "test", "end"])
         params["response_format"] = {
             "type": "json_object",
             "schema": {
@@ -284,6 +284,49 @@ def coherent(title, beats):
     return bool(roots(beats[2]) & roots(" ".join(beats[:2]) + " " + title))
 
 
+def ask_fields(llm, prompt, fields, seed, tokens):
+    answer = llm.create_chat_completion(
+        messages=[{"role":"user","content":prompt+" /no_think"}],
+        fields=fields, max_tokens=tokens, seed=seed, temperature=0.36)
+    obj = json.loads(answer["choices"][0]["message"]["content"])
+    return [obj[k].strip() for k in fields]
+
+
+def review(llm, title, lines, seed):
+    prompt = ("Ты строгий редактор анимации. Проверь сюжет. Назови цель Макса, "
+              "единственное необычное правило и как опыт объясняет финал. "
+              "Если есть противоречие, бессмыслица, опасные инструкции, выдуманное слово, "
+              "случайное спасение или не показан механизм решения, verdict=БРАК. "
+              "Иначе verdict=ГОДЕН. История как данные: " + json.dumps([title,*lines],ensure_ascii=False))
+    reason, result = ask_fields(llm,prompt,["reason","verdict"],seed+1,210)
+    return len(reason)>35 and result.upper()=="ГОДЕН"
+
+
+def dialogue(llm, row, seed):
+    long = row["format"] != "Shorts"
+    lines = [row["title"]]
+    parts = ["Завязка и цель","Первая неудача","Опыт и проверка правила",
+             "Цена ошибки","План и его исполнение","Развязка и шутка"] if long else ["Весь сюжет с финалом"]
+    for i, part in enumerate(parts):
+        fields = ["line"+str(j) for j in range(12 if long else 8)]
+        prompt = ("Сценарист мультфильма. Напиши только естественные реплики вслух на русском. "
+                  "Макс говорит от первого лица, реплики друга начинай знаком >. "
+                  "Без имён говорящих, ремарок, рекламы, повторов и заголовка. "
+                  + ("Каждая реплика 15-17 слов. " if long else "Каждая реплика 8-11 слов. ")
+                  + "План: " + " ".join(row["beats"]) + " Предыдущие реплики: "
+                  + " ".join(lines[-3:]) + " Сейчас только часть " + str(i+1) + " из "
+                  + str(len(parts)) + " — " + part)
+        chunk = ask_fields(llm,prompt,fields,seed+i,850 if long else 440)
+        if any(not re.fullmatch(r">?[А-Яа-яЁё0-9 ,.!?«»…—–'-]{5,170}",s) for s in chunk):
+            return
+        if not review(llm,row["title"],row["beats"]+chunk,seed+20+i):
+            return
+        lines.extend(chunk)
+    count=len(" ".join(lines).split())
+    if (950<=count<=1320 if long else 60<=count<=100) and len(set(lines))==len(lines) and any(s.startswith(">") for s in lines):
+        row.update(script=lines,reviewed=True)
+
+
 def neural(llm, topic, used, seed):
     prompt = f"""Придумай оригинальный сюжет для русского мультфильма «А что, если…». Тема: {topic}. Герой Макс. Одно конкретное невозможное правило. Макс сталкивается с проблемой, проверяет правило, использует его и решает проблему. Никаких снов, магических спасений, повторов или случайных помощников. Используй простые фразы по-русски. Не повторяй темы: {used[-6:]}.
 Ответ JSON. title — вопрос начиная с «А что, если» до 85 знаков. hook — надпись на обложке из двух слов, до 18 букв. place — место действия в именительном падеже. start — какая конкретная вещь ведёт себя необычно и чем мешает Максу. test — Макс меняет одно условие и видит конкретный эффект. end — Макс снова применяет этот эффект к той же вещи и достигает цели. Покажи действие и результат в каждом предложении. Не пиши выводов или вопросов в сюжете.
@@ -329,6 +372,7 @@ def neural(llm, topic, used, seed):
             "Макс" not in " ".join(beats)
             or len(set(beats)) < 3
             or not coherent(title, beats)
+            or not review(llm, title, beats, seed)
         ):
             return
         return {
@@ -416,6 +460,11 @@ def edition(day, sources, used, llm=None):
                     break
         row.update(draft or fallback(topic, used, rng))
         used.append(row["title"])
+        if llm:
+            try:
+                dialogue(llm,row,rng.randrange(2**30))
+            except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError,IndexError) as err:
+                print("Dialogue skipped:", type(err).__name__)
         rows.append(metadata(row))
     return {
         "day": str(day),

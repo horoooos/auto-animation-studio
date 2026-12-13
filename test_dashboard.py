@@ -69,3 +69,10 @@ class CalendarTests(unittest.TestCase):
         model = Mock()
         model.create_chat_completion.side_effect = TimeoutError()
         self.assertIsNone(neural(model, "Земля", [], 12))
+
+    def test_reject_contradiction(self):
+        from unittest.mock import Mock
+        from editor import review
+        m=Mock()
+        m.create_chat_completion.return_value={"choices":[{"message":{"content":'{"reason":"Звонок пропал без объяснения после включения громкости","verdict":"БРАК"}'}}]}
+        self.assertFalse(review(m,"Часы",["Макс включил звук."],123))

@@ -11,7 +11,7 @@ on:
       - ideas.py
       - test_studio.py
       - requirements.txt
-      - 'stories/**'
+      - cloud.py
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,12 +30,19 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
       - run: python -m piper_tts.download_voices --download-dir voices ru_RU-dmitri-medium ru_RU-denis-medium
-      - run: python prepare.py 1 && python render.py 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-render
-          path: |
-            out/pilot-1/episode.mp4
-            out/pilot-1/cover.png
-            out/pilot-1/metadata.json
-          retention-days: 1
+      - name: Validate cloud input and encoded tracks on a fixed fixture
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys
+          from cloud import ROOT, script
+          row = json.load(open("editions/2026-12-13.json"))["items"][0]
+          assert {w for w,s in script(row,0)} == {0,1}
+          folder = ROOT/"fixture"
+          folder.mkdir(parents=True, exist_ok=True)
+          (folder/"info.json").write_text(json.dumps(row))
+          for phase in ("voice","movie"):
+              subprocess.run([sys.executable,"cloud.py",phase,"fixture","0"],check=True)
+          assert 30 <= float((folder/"duration").read_text()) <= 60
+          assert (folder/"cover.png").stat().st_size>10000
+          assert (folder/"episode.mp4").stat().st_size>100000
+          PY
