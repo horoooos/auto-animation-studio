@@ -94,6 +94,21 @@ def movie(folder, slot):
                 for k in range(65):
                     a.dot((k*41+15*sin(k+t))%w,110+(k*81+(1 if down else -1)*t*88)%(floor-110),3,a.W)
                 a.prop("letter",x-40,230+60*sin(t) if not down else floor-98,.74,t)
+            elif wide and "пирог" in title:
+                count=1
+                for pos,num in [(1,3),(5,1),(15,2),(20,3),(26,1),(28,2),(29,4),(30,8),(32,16),(36,0),(44,2),(45,1),(50,16),(55,1),(60,2),(63,1),(67,2)]:
+                    if i>=pos:
+                        count=num
+                a.box(386,105,549,276,24,"39284c")
+                for k in range(4):
+                    a.box(406+130*k,120,110,133,11,"596289")
+                for k in range(36):
+                    a.dot(410+k*13,132+(k*29+t*25)%109,2,a.W)
+                a.box(390,318,555,78,9,"a86854")
+                a.label(f"× {count}",665,159,38,a.B)
+                for k in range(count):
+                    cols=min(count,4)
+                    a.prop("pie",666+(k%cols-(cols-1)/2)*112,252+((k//4)-(count-1)//4/2)*49,.39 if count>4 else .63,t+k)
             else:
                 kind=TOPICS[row["topic"]][1]
                 if kind=="planet":
@@ -132,7 +147,7 @@ def run(key,slot):
         (folder/"info.json").write_text(json.dumps(row,ensure_ascii=False))
         for phase in ("voice","movie"):
             jobs[key]=phase
-            subprocess.run([sys.executable,__file__,phase,key,str(slot)],check=True,timeout=5400)
+            subprocess.run([sys.executable,__file__,phase,key,str(slot)],check=True,timeout=7200)
         jobs[key]="ready"
     except Exception as e:
         print(key,repr(e),flush=True)
@@ -188,6 +203,15 @@ if __name__=="__main__":
         folder=ROOT/key
         if phase=="voice":
             import numpy as np
+            # Limit ONNX to one worker on a fractional CPU container.
+            import onnxruntime as ort
+            original_session=ort.InferenceSession
+            def cpu_session(path_or_bytes,sess_options=None,*args,**kwargs):
+                opts=sess_options or ort.SessionOptions()
+                opts.intra_op_num_threads=1
+                opts.inter_op_num_threads=1
+                return original_session(path_or_bytes,opts,*args,**kwargs)
+            ort.InferenceSession=cpu_session
             from sound import mix
             row=json.loads((folder/"info.json").read_text())
             lines=script(row,int(slot))

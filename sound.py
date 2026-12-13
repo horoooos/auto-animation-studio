@@ -15,7 +15,7 @@ def mix(lines, folder, pace):
     voices = [
         PiperVoice.load(f"voices/ru_RU-{v}-medium.onnx") for v in ("dmitri", "denis")
     ]
-    track = [np.zeros(int(0.18 * RATE))]
+    track = [np.zeros(int(0.18 * RATE), dtype="float32")]
     cues, subs = [], []
     for i, (who, line) in enumerate(lines):
         x = np.concatenate(
@@ -26,6 +26,7 @@ def mix(lines, folder, pace):
                 )
             ]
         )
+        print("Speech",i+1,len(lines),flush=True)
         active = np.flatnonzero(abs(x) > 0.012)
         x = x[max(0, active[0] - 900) : active[-1] + 1800]
         if who:
@@ -35,9 +36,11 @@ def mix(lines, folder, pace):
         end = start + len(x) / RATE
         cues.append((start, end, who, line))
         subs.append(f"{i + 1}\n{stamp(start)} --> {stamp(end)}\n{line}\n\n")
-        track.extend([x, np.zeros(int(RATE * (0.59 if i == len(lines) - 2 else 0.38)))])
+        track.extend([x.astype("float32"), np.zeros(int(RATE * (0.59 if i == len(lines) - 2 else 0.38)), dtype="float32")])
     (folder / "captions.srt").write_text("".join(subs), encoding="utf8")
-    voice = np.concatenate(track + [np.zeros(RATE)])
+    del voices
+    voice = np.concatenate(track + [np.zeros(RATE, dtype="float32")])
+    del track
     if len(lines) < 20 and len(voice) < 30 * RATE:
         voice = np.pad(voice, (0, 30 * RATE - len(voice)))
     audio = voice.copy()
