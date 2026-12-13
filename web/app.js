@@ -29,12 +29,13 @@ function plan(){
       card.append(el('h3','Описание'),desc,copyDesc,el('h3','Теги · '+item.tags.length+' шт. · '+item.tagCost+'/500'),el('p',item.tags.join(', ')));
       const copy=el('button','Скопировать теги');copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.tags.join(','));copy.textContent='Скопировано'}catch{copy.textContent='Выдели теги выше'}};
       card.append(copy);
-      if(item.alternative){
-        const draft=el('details',''),list=el('ol','');
-        item.alternative.beats.forEach(b=>list.append(el('li',b)));
-        draft.append(el('summary','Дополнительная идея Qwen'),el('b',item.alternative.title),list);
-        card.append(draft);
-      }
+
+    }
+    if(item.script){
+      const lines=el('details','');
+      lines.append(el('summary','Сценарий · '+item.script.length+' реплик'));
+      item.script.forEach(s=>lines.append(el('p',s.startsWith('>')?'Второй голос — '+s.slice(1):s)));
+      card.append(lines);
     }
     $('ideas').append(card);
   }
@@ -86,7 +87,7 @@ async function logs(){
    if(last.ok)test=(await last.json()).workflow_runs[0];
  }
  $('ci').textContent=test?state(test):'Нет данных';
- $('ciTime').replaceChildren(test?link(date(test.updated_at)+' · пилот №1','https://github.com/'+repo+'/actions/runs/'+test.id):'Нет сведений о тесте');
+ $('ciTime').replaceChildren(test?link(date(test.updated_at)+' · тест движка','https://github.com/'+repo+'/actions/runs/'+test.id):'Нет сведений о тесте');
 }
 async function refresh(){
  $('refresh').disabled=true;
@@ -95,3 +96,35 @@ async function refresh(){
 }
 $('day').onchange=plan;$('refresh').onclick=refresh;refresh();
 setInterval(()=>{if(!document.hidden)refresh()},120000);
+
+const cloud='https://auto-animation-studio.onrender.com';
+async function renderStatus(slot){
+ const box=$('renderJobs');
+ try{
+  box.textContent='Подключение к Render…';
+  if(Number.isInteger(slot))await fetch(cloud+'/build/'+slot,{method:'POST'});
+  const res=await fetch(cloud+'/',{cache:'no-store'});
+  if(!res.ok)throw Error();
+  const {day,jobs}=await res.json();
+  const today=data?.days.find(x=>x.day===day);
+  box.replaceChildren(el('p',day+' · МСК'));
+  if(!today){box.append(el('p','Нет плана на текущую дату'));return;}
+  for(const [i,row] of today.items.entries()){
+    const id=day+'-'+i, state=jobs[id], target=cloud+'/'+id+'/';
+    box.append(el('p',row.title));
+    if(state==='ready'){
+      box.append(link('Смотреть MP4',target+'episode.mp4'),el('br',''),link('Субтитры',target+'captions.srt'));
+    }else if(state){
+      box.append(el('span',({queued:'В очереди',voice:'Озвучка',movie:'Анимация',failed:'Ошибка сборки'})[state]||state));
+    }else if(row.script||i<2){
+      const b=el('button','Собрать '+(i<2?'Shorts '+(i+1):'выпуск'));
+      b.disabled=Object.values(jobs).some(x=>['movie','voice','queued'].includes(x));
+      b.onclick=()=>renderStatus(i);box.append(b);
+    }else box.append(el('span','Нужен полный сценарий'));
+  }
+  if(Object.values(jobs).some(x=>['movie','voice','queued'].includes(x))) {
+    clearTimeout(renderStatus.timer); renderStatus.timer=setTimeout(()=>renderStatus(),18000);
+  }
+ }catch{box.textContent='Сервер пока не ответил. Повторите проверку через минуту.';}
+}
+$('cloudStatus').onclick=()=>renderStatus();
