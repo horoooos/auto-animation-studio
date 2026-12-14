@@ -13,13 +13,19 @@ function plan(){
   const rows=data.days.find(d=>d.day===$('day').value)?.items||[];
   $('ideas').replaceChildren();
   if(!rows.length)$('ideas').append(el('p','Пока нет выпусков с подтверждённым источником. Видео без разбора сюда не попадают.'));
-  for(const item of rows){
+  for(const item of [...rows].sort((a,b)=>a.time.localeCompare(b.time))){
     const card=el('details',''),top=el('summary',''),slot=el('div',''),name=el('div',''),beats=el('ol','');
     slot.append(el('time',item.time),el('span',item.format));
     name.append(el('b',item.title),el('time',item.location+' · '+(item.reviewed&&item.script?'Сценарий готов':'Идея')));
     top.append(slot,name);
     item.beats.forEach(b=>beats.append(el('li',b)));
-    card.append(top,beats);
+    card.append(top,el('span',item.series||item.topic),beats);
+    if(item.related){
+      const other=rows.find(r=>r.id===item.related);
+      const full=data.posts.find(p=>p.title===other?.title);
+      if(other)card.append(full?link('Полная история · '+other.title,'https://youtu.be/'+encodeURIComponent(full.video)):el('p','Полная история · '+other.title+' · '+other.time+' МСК'));
+    }
+    if(item.shots)card.append(el('p','Раскадровка · '+item.shots.length+' реплик · '+new Set(item.shots).size+' типов сцен'));
     const post=data.posts.find(p=>p.title===item.title);
     if(post)card.append(link('Найдено в ленте YouTube','https://www.youtube.com/watch?v='+encodeURIComponent(post.video)));
     if(item.source?.analysis){
@@ -29,6 +35,16 @@ function plan(){
     if(item.cover){
       const pic=el('img','');pic.src=item.cover;pic.alt=item.title;pic.loading='lazy';pic.style='width:100%;max-height:350px;object-fit:contain;margin:12px auto';
       card.append(pic,link('Открыть превью',item.cover),el('p',item.method+' · '+item.topic));
+      if(item.variants){
+        const choices=el('div','','variants');
+        item.variants.forEach((v,n)=>{
+          const btn=el('button','Вариант '+['А','Б','В'][n]);
+          btn.onclick=()=>{pic.src=v;openCover.href=v};
+          choices.append(btn);
+        });
+        const openCover=link('Скачать выбранный вариант',item.cover);
+        card.append(choices,openCover);
+      }
       if(item.source&&!item.source.analysis)card.append(link('Тема из ленты '+item.source.name,'https://www.youtube.com/watch?v='+encodeURIComponent(item.source.video)));
       const desc=el('p',item.description);desc.style.whiteSpace='pre-line';
       const copyDesc=el('button','Скопировать описание');copyDesc.onclick=async()=>{try{await navigator.clipboard.writeText(item.description);copyDesc.textContent='Скопировано'}catch{copyDesc.textContent='Выдели описание выше'}};
@@ -46,6 +62,13 @@ function plan(){
     $('ideas').append(card);
   }
   const sources=data.days.find(d=>d.day===$('day').value)?.sources||[];
+  const leaders=$('leaders');leaders.replaceChildren();
+  for(const s of sources)for(const v of s.leaders||[]){
+    const block=el('div','','post');
+    block.append(el('small',s.name+' · '+(v.lift==null?'Мало данных':'×'+v.lift)+' · '+v.views+' просмотров'),el('br',''),link(v.original,'https://youtu.be/'+encodeURIComponent(v.video)));
+    leaders.append(block);
+  }
+  if(!leaders.children.length)leaders.append(el('p','Для выбранной даты нет сравнительных замеров.'));
   $('sources').textContent=sources.map(s=>s.name+' · '+s.seen+(s.eligible!=null?' (с материалом для разбора '+s.eligible+')':'')).join('   /   ')||(rows.some(r=>r.source?.analysis)?'Отобрано вручную · '+rows.length+' видео':'Архив');
 }
 async function status(){
@@ -58,7 +81,7 @@ async function status(){
  const stale=Date.now()-Date.parse(d.updated)>13*3600000;
  $('flags').replaceChildren(el('span',stale?'План устарел':'План собран',stale?'warn':''),el('span',d.feedOK&&d.posts.length?'Есть видео в ленте':'Публикации не подтверждены','warn'));
  const today=d.days.find(day=>day.day===d.today);
- $('count').textContent=today?today.items.filter(r=>r.reviewed&&r.script).length+' из 3 готовы к сборке':'Нет плана';
+ $('count').textContent=today?today.items.filter(r=>r.reviewed&&r.script).length+' из 7 готовы к сборке':'Нет плана';
  $('day').replaceChildren();
  for(const entry of [...d.days].reverse()){
    const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • сегодня':entry.day>d.today?' • завтра':''));
@@ -66,6 +89,7 @@ async function status(){
  }
  $('day').value=d.days.some(x=>x.day===keep)?keep:([...d.days].reverse().find(x=>x.items.length)||d.days.at(-1)).day;
  plan();
+ growth(d);
  $('total').textContent=d.feedOK?d.posts.length+' видео':'Нет связи';
  $('feed').textContent=d.feedOK?'Проверено '+date(d.updated):'Лента недоступна';
  $('videos').replaceChildren();
@@ -111,7 +135,7 @@ async function renderStatus(slot){
   if(Number.isInteger(slot))await fetch(cloud+'/build/'+slot,{method:'POST'});
   const res=await fetch(cloud+'/',{cache:'no-store'});
   if(!res.ok)throw Error();
-  const {day,jobs}=await res.json();
+  const {day,jobs,errors={}}=await res.json();
   const today=data?.days.find(x=>x.day===day);
   box.replaceChildren(el('p',day+' · МСК'));
   if(!today){box.append(el('p','Нет плана на текущую дату'));return;}
@@ -122,9 +146,10 @@ async function renderStatus(slot){
     if(state==='ready'){
       box.append(link('Смотреть MP4',target+'episode.mp4'),el('br',''),link('Обложка',target+'cover.png'),el('br',''),link('Субтитры',target+'captions.srt'));
     }else if(state){
+      if(errors[id])box.append(el('span',errors[id],'bad'));
       box.append(el('span',({queued:'В очереди',voice:'Озвучка',movie:'Анимация',failed:'Ошибка сборки'})[state]||state));
     }else if(row.script&&row.reviewed){
-      const b=el('button','Собрать '+(i<2?'Shorts '+(i+1):'выпуск'));
+      const b=el('button','Собрать '+(row.format+' · '+row.time));
       b.disabled=Object.values(jobs).some(x=>['movie','voice','queued'].includes(x));
       b.onclick=()=>renderStatus(i);box.append(b);
     }else box.append(el('span','Нужен полный сценарий'));
@@ -135,3 +160,28 @@ async function renderStatus(slot){
  }catch{box.textContent='Сервер пока не ответил. Повторите проверку через минуту.';}
 }
 $('cloudStatus').onclick=()=>renderStatus();
+
+function growth(d){
+ const items=d.days.flatMap(x=>x.items);
+ const known=p=>items.find(row=>row.title===p.title);
+ const ranked=d.posts.filter(p=>Number.isFinite(p.views)).sort((a,b)=>b.views-a.views);
+ const area=$('ranking');
+ area.replaceChildren();
+ if(!ranked.length)area.append(el('p','В ленте пока нет счётчиков просмотров.'));
+ for(const p of ranked.slice(0,7)){
+   const row=el('div','','rank');
+   const bar=el('progress','');bar.max=ranked[0].views||1;bar.value=p.views;
+   row.append(link(p.title,'https://youtu.be/'+encodeURIComponent(p.video)),el('b',p.views.toLocaleString('ru-RU')),bar);
+   area.append(row);
+ }
+ const experiments=$('experiments');experiments.replaceChildren();
+ for(const [kind,label] of [['compact','Короткий монтаж'],['standard','Обычный монтаж']]){
+   const group=ranked.filter(p=>known(p)?.experiment===kind);
+   const hours=p=>Math.max(1,(Date.parse(d.updated)-Date.parse(p.date))/3600000);
+   const done=group.filter(p=>hours(p)>=24);
+   experiments.append(el('p',label+' · '+group.length+' опубликовано · '+(done.length<3?'ждём три ролика старше суток':Math.round(done.reduce((sum,p)=>sum+p.views/hours(p),0)/done.length)+' просмотров в час в среднем')));
+ }
+ const history=$('history');history.replaceChildren();
+ for(const row of items.filter(r=>r.weight!=null).reverse().slice(0,14))history.append(el('p',row.id.slice(0,10)+' · '+row.topic+' · приоритет ×'+row.weight));
+ if(!history.children.length)history.append(el('p','Приоритет тем ещё не пересчитывался.'));
+}

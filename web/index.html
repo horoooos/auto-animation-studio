@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>А что, если… • Студия Макса</title>
-<link rel="stylesheet" href="style.css">
-<header><div class="wrap bar"><strong><i>?</i> А что, если…</strong><nav><a href="#plan">План</a><a href="#posts">Канал</a><a href="#logs">Запуски</a></nav><button id="refresh">↻ Обновить</button></div></header>
+<link rel="stylesheet" href="style.css?v=8">
+<header><div class="wrap bar"><strong><i>?</i> А что, если…</strong><nav><a href="#plan">План</a><a href="#growth">Аналитика</a><a href="#posts">Канал</a><a href="#logs">Запуски</a></nav><button id="refresh">↻ Обновить</button></div></header>
 <main class="wrap">
 <section class="hero">
 <div><small>ПАНЕЛЬ СТУДИИ &nbsp; / &nbsp; МСК</small>
@@ -24,7 +24,7 @@
 <path stroke="#fff" stroke-width="5" d="M65 121v28"/></g>
 <g fill="#60f4d5"><path d="M25 35l5 15 15 5-15 5-5 15-5-15-15-5 15-5z"/><text x="257" y="108" font-size="80" font-weight="900" transform="rotate(13 280 88)">?</text></g></svg></section>
 <div class="stats">
-<div><small>ПЛАН НА СЕГОДНЯ</small><h2 id="count">—</h2><p>Целевые слоты, МСК</p></div>
+<div><small>ПЛАН НА СЕГОДНЯ</small><h2 id="count">—</h2><p>5 Shorts · 2 выпуска по 7–10 минут · МСК</p></div>
 <div><small>ТЕСТОВЫЙ РЕНДЕР</small><h2 id="ci">Проверка…</h2><p id="ciTime">GitHub Actions</p></div>
 <div><small>ЛЕНТА YOUTUBE</small><h2 id="total">—</h2><p id="feed">Последние видео канала</p></div>
 </div>
@@ -33,10 +33,15 @@
 <p>Открой идею, чтобы увидеть сюжет, превью, описание и теги. Время в плане не означает отправку на YouTube.</p>
 <small>ИСТОЧНИКИ YOUTUBE</small>
 <p id="sources"></p><div id="ideas"></div></section>
+<section id="growth"><div class="head"><h2>Динамика канала</h2><a href="https://studio.youtube.com/channel/UCwwUugHb-lGX1S7609XIldg/analytics" target="_blank" rel="noopener">Закрытая статистика ↗</a></div>
+<p>Рейтинг по открытым просмотрам последних видео. Удержание, подписки и пролистывания доступны владельцу в Studio.</p><div id="ranking"></div>
+<h3>Эксперимент с длиной Shorts</h3><div id="experiments"></div>
+<details><summary>Как меняется выбор тем</summary><p>После суток сравниваем просмотры в час внутри одного формата. Для изменения приоритета нужны три выпуска по теме и три по другим темам. Один удачный ролик не меняет план целиком.</p><div id="history"></div></details></section>
+<section><h2>У зарубежных авторов</h2><p>Скорость просмотров относительно медианы последних публикаций автора. Оценка доступна при четырёх примерах одной группы ссылок. Ссылки YouTube не всегда позволяют различить форматы.</p><div id="leaders"></div></section>
 <section id="posts"><div class="head"><h2>Публикации</h2><a id="channel" href="https://www.youtube.com/channel/UCwwUugHb-lGX1S7609XIldg">На канал ↗</a></div>
 <div id="videos"></div></section></div>
 <aside><section><h2>Облачная сборка</h2><p>Render Free · файлы доступны до остановки сервера. Сборка не публикует видео.</p><button id="cloudStatus">Проверить Render</button><div id="renderJobs" aria-live="polite"></div></section><section id="logs"><div class="head"><h2>Запуски</h2><a href="https://github.com/horoooos/auto-animation-studio/actions">Все ↗</a></div>
 <div id="runs">Получаем журнал…</div></section>
-<section><h2>Как работает студия</h2><p>GitHub обновляет план и сверяет ленту в 00:17, 11:17, 16:17 и 19:17 по Москве. Возможны задержки.</p><p>Тест движка на GitHub и сборка выпусков на Render выполняются отдельно. Время в плане не подтверждает публикацию.</p><a href="https://github.com/horoooos/auto-animation-studio">Исходный код ↗</a></section></aside>
+<section><h2>Как работает студия</h2><p>GitHub обновляет план и сверяет ленту каждые три часа по Москве. Возможны задержки.</p><p>Тест движка на GitHub и сборка выпусков на Render выполняются отдельно. Время в плане не подтверждает публикацию.</p><a href="https://github.com/horoooos/auto-animation-studio">Исходный код ↗</a></section></aside>
 </div></main><footer class="wrap">А ЧТО, ЕСЛИ… &nbsp; / &nbsp; СТУДИЯ МАКСА</footer>
-<script src="app.js?v=6"></script></html>
+<script src="app.js?v=8"></script></html>
