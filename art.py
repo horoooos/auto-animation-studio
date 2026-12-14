@@ -586,3 +586,101 @@ def experiment(kind, i, u, t, mouth, poster=False):
             if i>=4:
                 label("МАСШТАБ УСЛОВНЫЙ",346,648,15,W,280)
     c.restore()
+
+def city(scene,i,t,u,caption):
+    night=i>20
+    lit="ffd384"
+    sky="363473" if night else "68abd4"
+    c.clear(col(sky))
+    dot(788,94,58,lit)
+    for k in range(-1,11):
+        x=k*108-24*sin(.26*t)
+        top=112+(k*41)%98
+        box(x,top,104,300,4,"273457")
+        for j in range(3):
+            for m in range(3):
+                box(x+11+31*m,top+18+j*39,19,24,1,lit if (k+j+m)%7==0 else "496183")
+    if scene in ("flat","phone","radio"):
+        for x,y,w,h in [(0,0,405,416),(896,0,100,416),(0,0,960,34),(0,296,960,123)]:
+            box(x,y,w,h,0,"393056")
+        line(650,34,650,300,10,N)
+        box(365,322,574,97,8,"86484b")
+        box(358,315,589,21,5,lit)
+        if scene=="phone" or i<4:
+            c.save()
+            c.translate(645+4*sin(27*t),192)
+            c.rotate(-6)
+            box(-76,-137,152,274,24,N)
+            box(-67,-125,134,249,18,"234773")
+            label("ПАПА" if i<36 else "ВТОРНИК",0,-62,21,W,122)
+            label("18:30" if i>60 else "09:00",0,-19,30,B)
+            dot(0,68,24,B)
+            label("▶",1,75,23,N)
+            c.restore()
+        elif scene=="radio":
+            box(470,147,395,164,18,N)
+            box(489,165,251,68,7,"175456")
+            for k in range(44):
+                v=4+abs(sin(t*6+k)*cos(k*.35+t))*21
+                line(497+k*5.4,199-v,497+k*5.4,199+v,2,B)
+            for k in range(4):
+                dot(518+k*61,270,19,"5f6381")
+            dot(800,225,47,"5f6381")
+            dot(800,225,36,W)
+            line(800,225,810,200,5,N)
+            line(441,310,429,234,11,N)
+            box(409,169,43,81,20,B)
+        else:
+            box(493,283,248,27,12,W)
+            for k in range(4):
+                box(536+24*k,260-14*k,103,23,11,A)
+    elif scene=="street":
+        x=349-42*u
+        box(x,181,553,188,23,A)
+        for k in range(6):
+            box(x+15+k*88,208,78,79,8,N)
+        box(x+360,206,95,162,2,N)
+        label("42",x+503,335,28,N)
+        for k in (93,471):
+            dot(x+k,366,38,N)
+            dot(x+k,366,19,"717193")
+        box(330,102,12,310,4,N)
+        box(303,75,65,136,18,N)
+        dot(336,108,20,"ff5956" if u>.54 else "58314d")
+        dot(336,176,20,B if u<=.54 else "234557")
+    elif scene=="cinema":
+        box(399,120,506,320,8,"982f4e")
+        for k in range(3):
+            box(448+k*142,225,124,187,6,N)
+            box(457+k*142,233,106,108,5,"426786")
+        box(369,92,565,125,16,"ea6749")
+        box(387,107,527,94,5,W)
+        for k in range(22):
+            dot(390+25*k,98,5,lit if (k+int(5*t))%3 else W)
+        label("АНШЛАГ",648,174,55,N)
+        label("19:00",654,291,30,B)
+    else:
+        box(0,0,960,410,0,"265776")
+        for j in range(3):
+            for k in range(12):
+                box(38+81*k,84+j*109,52,78,6,[A,"be4450",B][(k+j)%3])
+            box(0,163+j*109,960,17,1,N)
+        box(573,120,302,299,14,"333458")
+        box(588,140,272,151,9,N)
+        label("ТАЛОН 48" if "талон" in caption else "КАССА",722,213,34,W)
+        label("→",720+11*sin(t*4),263,44,B)
+        box(640,333,155,17,6,N)
+        box(667,342,99,48*u,1,W)
+    if i>=10 and scene!="phone":
+        x=383+28*sin(.85*t)
+        y=364+3*sin(6*t)
+        line(x+41,y,x+72,y-24+13*sin(9*t),12,"d88749")
+        for dx in (-24,31):
+            line(x+dx,y,x+dx,402,14,"e79c50")
+        box(x-41,y-15,95,46,22,"d88749")
+        dot(x-33,y-29,36,"f8be74")
+        box(x-29,y-61,23,52,11,"663442")
+        dot(x-47,y-35,5,N)
+        dot(x-65,y-22,9,N)
+    box(24,22,294,43,21,N)
+    label(dict(flat="ДОМА",street="ОСТАНОВКА",radio="РАДИОКЛУБ",market="ГОРОД",cinema="КИНОТЕАТР",phone="ВТОРНИК")[scene],171,52,22,W,255)

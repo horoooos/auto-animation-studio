@@ -18,7 +18,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    strategy:
+      matrix:
+        slot: [0, 2]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,14 +38,18 @@ jobs:
           python - <<'PY'
           import json, subprocess, sys
           from cloud import ROOT, script
-          row = json.load(open("editions/2026-12-15.json"))["items"][0]
-          assert {w for w,s in script(row,0)} == {0,1}
+          slot = ${{ matrix.slot }}
+          row = json.load(open("editions/2026-12-15.json"))["items"][slot]
+          assert {w for w,s in script(row,slot)} == {0,1}
           folder = ROOT/"fixture"
           folder.mkdir(parents=True, exist_ok=True)
           (folder/"info.json").write_text(json.dumps(row))
           for phase in ("voice","movie"):
-              subprocess.run([sys.executable,"cloud.py",phase,"fixture","0"],check=True)
-          assert 30 <= float((folder/"duration").read_text()) <= 60
+              subprocess.run([sys.executable,"cloud.py",phase,"fixture",str(slot)],check=True)
+          seconds=float((folder/"duration").read_text())
+          assert (420<=seconds<=600 if slot==2 else 30<=seconds<=60)
+          assert (folder/"captions.srt").read_text().count("-->")==len(row["script"])
+          assert (folder/"episode.mp4").stat().st_size<47000000
           assert (folder/"cover.png").stat().st_size>10000
           assert (folder/"episode.mp4").stat().st_size>100000
           PY

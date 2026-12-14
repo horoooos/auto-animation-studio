@@ -36,7 +36,7 @@ def movie(folder, slot):
     import art as a
     import identity
     from editor import TOPICS
-    from sound import RATE
+    RATE=22050
     from math import sin, cos
     row = json.loads((folder/"info.json").read_text())
     identity.cover(dict(row, cover="cover.png"), folder)
@@ -52,7 +52,7 @@ def movie(folder, slot):
     pix = "bgra" if surface.makeImageSnapshot().colorType()==a.sk.ColorType.kBGRA_8888_ColorType else "rgba"
     exe = ff.get_ffmpeg_exe()
     output = str(folder/"episode.mp4")
-    cmd = [exe,"-loglevel","error","-y","-f","rawvideo","-pix_fmt",pix,"-s",f"{w}x{h}","-r",str(fps),"-i","-","-i",str(folder/"mix.wav"),"-c:v","libx264","-threads","1","-preset","veryfast","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","96k","-movflags","+faststart",output]
+    cmd = [exe,"-loglevel","error","-y","-f","rawvideo","-pix_fmt",pix,"-s",f"{w}x{h}","-r",str(fps),"-i","-","-i",str(folder/"mix.wav"),"-c:v","libx264","-threads","1","-preset","veryfast","-crf","23","-maxrate","465k" if wide else "1500k","-bufsize","930k" if wide else "3000k","-pix_fmt","yuv420p","-c:a","aac","-b:a","96k","-movflags","+faststart",output]
     title = row["title"].lower()
     i = 0
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as p:
@@ -107,6 +107,8 @@ def movie(folder, slot):
                 for k in range(65):
                     a.dot((k*41+15*sin(k+t))%w,110+(k*81+(1 if down else -1)*t*88)%(floor-110),3,a.W)
                 a.prop("letter",x-40,230+60*sin(t) if not down else floor-98,.74,t)
+            elif wide and row.get("scene")=="city":
+                a.city(row["shots"][i],i,t,u,line)
             elif wide and "пирог" in title:
                 count=1
                 for pos,num in [(1,3),(5,1),(15,2),(20,3),(26,1),(28,2),(29,4),(30,8),(32,16),(36,0),(44,2),(45,1),(50,16),(55,1),(60,2),(63,1),(67,2)]:
@@ -131,10 +133,11 @@ def movie(folder, slot):
             samples=voice[int(t*RATE):int((t+.07)*RATE)]
             mouth=min(1.,np.sqrt(np.mean(samples**2))*10)
             size=(1.03 if wide else 1.24)+.05*cos(t)
-            a.hero((222 if wide else 154)+24*sin(.8*t),floor-size*181,size,t,0 if who else mouth,i%2==0,i%4==1)
+            a.hero((222 if wide else 154)+24*sin(.8*t),floor-size*181,size,t,0 if who else mouth,i%2==0,(row["shots"][i]=="street" if row.get("scene")=="city" else i%4==1))
             c.restore()
             a.box(0,floor,w,h-floor,0,a.N)
-            a.label(row["hook"],w/2,80,40,a.A,w-55)
+            if row.get("scene")!="city":
+                a.label(row["hook"],w/2,80,40,a.A,w-55)
             words=line.split()
             group=7 if wide else 4
             j=(min(len(words)-1,int(u*len(words)))//group)*group
@@ -144,6 +147,10 @@ def movie(folder, slot):
     if p.returncode:
         raise RuntimeError("Encoder failed")
     subprocess.run([exe,"-v","error","-xerror","-threads","1","-i",output,"-map","0:v","-map","0:a","-f","null","-"],check=True)
+    size=(folder/"episode.mp4").stat().st_size
+    if size>47_000_000:
+        raise ValueError(f"Upload size exceeded: {size}")
+    print("Validated duration and size",duration,size,flush=True)
     (folder/"duration").write_text(str(round(duration,2)))
 
 
@@ -166,7 +173,9 @@ def run(key,slot):
         print(key,repr(e),flush=True)
         jobs[key]="failed"
     finally:
-        for name in ("voice.npy","mix.wav"):
+        for tmp in folder.glob("line-*.npy"):
+            tmp.unlink(missing_ok=True)
+        for name in ("voice.npy","mix.wav","dry.wav","speech.wav","bed.tmp"):
             (folder/name).unlink(missing_ok=True)
         lock.release()
 
@@ -214,22 +223,31 @@ if __name__=="__main__":
     else:
         phase,key,slot=sys.argv[1:]
         folder=ROOT/key
+        import resource
         if phase=="voice":
+            for step in ("voice0","voice1","assemble"):
+                subprocess.run([sys.executable,__file__,step,key,slot],check=True)
+        elif phase in ("voice0","voice1"):
             import numpy as np
             # Limit ONNX to one worker on a fractional CPU container.
             import onnxruntime as ort
             original_session=ort.InferenceSession
             def cpu_session(path_or_bytes,sess_options=None,*args,**kwargs):
                 opts=sess_options or ort.SessionOptions()
+                opts.enable_cpu_mem_arena=False
+                opts.enable_mem_pattern=False
                 opts.intra_op_num_threads=1
                 opts.inter_op_num_threads=1
                 return original_session(path_or_bytes,opts,*args,**kwargs)
             ort.InferenceSession=cpu_session
-            from sound import mix
+            from sound import speaker
             row=json.loads((folder/"info.json").read_text())
-            lines=script(row,int(slot))
-            cues,v=mix(lines,folder,1.1 if slot=="2" else 1.07)
-            np.save(folder/"voice.npy",v.astype("float32"))
+            speaker(script(row,int(slot)),folder,1.1 if slot=="2" else 1.07,int(phase[-1]))
+        elif phase=="assemble":
+            from sound import assemble
+            row=json.loads((folder/"info.json").read_text())
+            cues,_=assemble(script(row,int(slot)),folder)
             (folder/"cues.json").write_text(json.dumps(cues))
         else:
             movie(folder,int(slot))
+        print("Peak KiB",phase,resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,flush=True)
