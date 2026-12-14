@@ -123,3 +123,18 @@ class CalendarTests(unittest.TestCase):
                     art.subtitles(line,.6,who,w,h,wide,.1)
         with self.assertRaises(ValueError):script(day["items"][5],6)
         with self.assertRaises(ValueError):script(dict(day["items"][6],reviewed=False),6)
+
+    def test_public_measurements(self):
+        from datetime import UTC,datetime,timedelta
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from dashboard import observations
+        start=datetime(2026,12,15,tzinfo=UTC)
+        record=dict(video="some-video",date=start.isoformat(),views=10,title="Example")
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"a.json"
+            self.assertEqual(observations([record],start,path),[])
+            got=observations([record],start+timedelta(hours=25),path)
+            self.assertEqual(got[0]["hours"],25)
+            self.assertEqual(observations([dict(record,views=200)],start+timedelta(hours=29),path),got)
+            self.assertEqual(observations([],start+timedelta(days=29),path),[])

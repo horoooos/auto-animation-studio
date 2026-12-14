@@ -10,7 +10,13 @@ function link(title,url){
 }
 let data;
 function plan(){
-  const rows=data.days.find(d=>d.day===$('day').value)?.items||[];
+  const selected=data.days.find(d=>d.day===$('day').value);
+  const rows=selected?.items||[];
+  const ready=rows.filter(r=>r.reviewed&&r.script);
+  const features=ready.filter(r=>r.format!=='Shorts').length;
+  $('count').textContent=(ready.length-features)+' Shorts · '+features+' длинных';
+  $('planLabel').textContent='ГОТОВО К СБОРКЕ · '+date(selected.day+'T08:00:00Z',false);
+  if(selected.day>='2026-12-15'&&ready.length<7)$('count').textContent+=' ('+ready.length+'/7)';
   $('ideas').replaceChildren();
   if(!rows.length)$('ideas').append(el('p','Пока нет выпусков с подтверждённым источником. Видео без разбора сюда не попадают.'));
   for(const item of [...rows].sort((a,b)=>a.time.localeCompare(b.time))){
@@ -137,18 +143,20 @@ async function renderStatus(slot){
   if(!res.ok)throw Error();
   const {day,jobs,errors={}}=await res.json();
   const today=data?.days.find(x=>x.day===day);
-  box.replaceChildren(el('p',day+' · МСК'));
+  box.replaceChildren(el('p',day+' · день выпуска по Москве'));
   if(!today){box.append(el('p','Нет плана на текущую дату'));return;}
   for(const row of today.items){
     const i=Number(row.id.split('-').at(-1));
     const id=day+'-'+i, state=jobs[id], target=cloud+'/'+id+'/';
     box.append(el('p',row.title));
+    const published=data.posts.find(p=>p.title===row.title);
+    if(published)box.append(link('Опубликовано','https://youtu.be/'+encodeURIComponent(published.video)));
     if(state==='ready'){
       box.append(link('Смотреть MP4',target+'episode.mp4'),el('br',''),link('Обложка',target+'cover.png'),el('br',''),link('Субтитры',target+'captions.srt'));
     }else if(state){
       if(errors[id])box.append(el('span',errors[id],'bad'));
       box.append(el('span',({queued:'В очереди',voice:'Озвучка',movie:'Анимация',failed:'Ошибка сборки'})[state]||state));
-    }else if(row.script&&row.reviewed){
+    }else if(published){continue;}else if(row.script&&row.reviewed){
       const b=el('button','Собрать '+(row.format+' · '+row.time));
       b.disabled=Object.values(jobs).some(x=>['movie','voice','queued'].includes(x));
       b.onclick=()=>renderStatus(i);box.append(b);
@@ -176,10 +184,10 @@ function growth(d){
  }
  const experiments=$('experiments');experiments.replaceChildren();
  for(const [kind,label] of [['compact','Короткий монтаж'],['standard','Обычный монтаж']]){
-   const group=ranked.filter(p=>known(p)?.experiment===kind);
-   const hours=p=>Math.max(1,(Date.parse(d.updated)-Date.parse(p.date))/3600000);
+   const group=(d.samples||[]).filter(p=>(known(p)?.experiment||'standard')===kind&&known(p)?.format==='Shorts');
+   const hours=p=>p.hours;
    const done=group.filter(p=>hours(p)>=24);
-   experiments.append(el('p',label+' · '+group.length+' опубликовано · '+(done.length<3?'ждём три ролика старше суток':Math.round(done.reduce((sum,p)=>sum+p.views/hours(p),0)/done.length)+' просмотров в час в среднем')));
+   experiments.append(el('p',label+' · '+group.length+' замеров · '+(done.length<3?'ждём три ролика старше суток':Math.round(done.reduce((sum,p)=>sum+p.views/hours(p),0)/done.length)+' просмотров в час в среднем')));
  }
  const history=$('history');history.replaceChildren();
  for(const row of items.filter(r=>r.weight!=null).reverse().slice(0,14))history.append(el('p',row.id.slice(0,10)+' · '+row.topic+' · приоритет ×'+row.weight));

@@ -247,6 +247,19 @@ def feed():
         return [], False
 
 
+def observations(posts,now,path=Path("editions/audience.json")):
+    """One public observation per video after its first day, with actual sampling time."""
+    archive=json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
+    for post in posts:
+        elapsed=(now-datetime.fromisoformat(post["date"])).total_seconds()/3600
+        if 24<=elapsed<=48 and post.get("views") is not None:
+            archive.setdefault(post["video"],dict(post,hours=round(elapsed,3)))
+    archive={key:r for key,r in archive.items() if now-datetime.fromisoformat(r["date"])<timedelta(days=28)}
+    path.parent.mkdir(exist_ok=True,parents=True)
+    path.write_text(json.dumps(archive,indent=2,ensure_ascii=False),encoding="utf8")
+    return list(archive.values())
+
+
 def build(now):
     from editor import issue_history, metadata
     from identity import brand, cover
@@ -270,7 +283,11 @@ def build(now):
             )
         )
     posts,ok=feed()
-    days = issue_history(today, [{"day": str(START), "items": premiere}],posts=posts)
+    samples=observations(posts,now)
+    # Normalize archived counts to the exposure expected by editor.feedback,
+    # leaving observed public counts intact in the archive and on the page.
+    normalized=[dict(r,views=r["views"]*(now-datetime.fromisoformat(r["date"])).total_seconds()/3600/r["hours"]) for r in samples]
+    days = issue_history(today, [{"day": str(START), "items": premiere}],posts=normalized)
     root = Path("web")
     for d in days:
         d["items"]=[r for r in d["items"] if not r.get("pending")]
@@ -293,6 +310,7 @@ def build(now):
         "updated": now.isoformat(),
         "run": os.getenv("GITHUB_RUN_ID", ""),
         "today": str(today),
+        "samples":samples,
         "posts": posts,
         "feedOK": ok,
     }
