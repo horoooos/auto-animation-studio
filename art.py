@@ -56,7 +56,8 @@ def poly(k, *points):
     c.drawPath(path, paint(k))
 
 
-def hero(x, y, size, t, mouth, gesture, walk=False):
+def hero(x, y, size, t, mouth, gesture, walk=False, mood='calm', action='stand'):
+    walk=walk or action=="run"
     # All shots use this one character in local coordinates.
     skin = "ffbe89"
     red = "ed5030"
@@ -65,6 +66,11 @@ def hero(x, y, size, t, mouth, gesture, walk=False):
     c.save()
     c.translate(x, y + 3 * sin(t * 3))
     c.scale(size, size)
+    if action=="swim": c.rotate(60+9*sin(4*t))
+    if action=="fall": c.rotate(23*sin(t*3))
+    if action=="float": c.rotate(12*sin(2*t))
+    if action=="turn": c.scale(.82+.18*cos(t*4),1)
+    if action=="run": c.rotate(8)
     for d in (-1, 1):
         dx = sin(t * 7) * 23 * d if walk else 0
         h = 167 - (max(0, d * cos(t * 7)) * 13 if walk else 0)
@@ -84,6 +90,11 @@ def hero(x, y, size, t, mouth, gesture, walk=False):
         py = ey + (-43 + 10 * sin(t * 5) if raise_hand else 27)
         if walk and not raise_hand:
             px += d * 18 * cos(t * 7)
+        if action=="guard": px,py=d*37,-39
+        if action=="swim": px,py=d*98*cos(4*t),64+87*sin(4*t)*d
+        if action=="drive": px,py=d*44,55+d*9*sin(4*t)
+        if action=="phone" and d==1: px,py=86,-14
+        if action=="door" and d==1: px,py=103+10*sin(t*4),76
         for k, r in [(N, 37), (red, 26), (orange, 19)]:
             line(d * 45, 40, ex, ey, r, k)
             line(ex, ey, px, py, r, k)
@@ -165,12 +176,24 @@ def hero(x, y, size, t, mouth, gesture, walk=False):
         line(u - 10, -65 + tilt, u + 9, -65 - tilt, 6, N)
         for a in range(3):
             dot(u - 7 + 6 * a, -17 + (a % 2) * 3, 1.8, "c0654b")
+    if mood in ("fear","panic","cold","sad"):
+        for d in (-1,1):
+            dot(13+29*d,-39,5,N)
+            if mood in ("sad","cold"): dot(15+29*d,-20+5*sin(5*t),4,"78caff")
+        if mood=="panic": line(73,-78,91,-102,6,A)
+    if mood in ("laugh","tired"):
+        for d in (-1,1): box(13+29*d-15,-43,30,10,5,N)
+    if mood=="think": label("?",85,-98,47,A)
+    if mood=="angry": line(-26,-68,12,-56,6,N)
+    if mood=="confident": line(33,-59,57,-70,5,N)
+    if mood=="surprise": dot(13,-7,9,N)
     if mouth > 0.11:
         box(0, -18, 27, 6 + mouth * 16, 9, N)
         if mouth > 0.45:
             box(6, -14 + mouth * 10, 15, 5, 3, "ff7983")
     else:
-        line(4, -11, 19, -9, 4, N)
+        if mood in ("panic","fear","sad","cold","surprise"): dot(13,-7,8,N)
+        else: line(4, -11, 19, -9, 4, N)
         line(19, -9, 26, -13, 4, N)
     c.restore()
     c.restore()
@@ -684,3 +707,156 @@ def city(scene,i,t,u,caption):
         dot(x-65,y-22,9,N)
     box(24,22,294,43,21,N)
     label(dict(flat="ДОМА",street="ОСТАНОВКА",radio="РАДИОКЛУБ",market="ГОРОД",cinema="КИНОТЕАТР",phone="ВТОРНИК")[scene],171,52,22,W,255)
+
+def subtitles(line_text,u,who,w,h,wide,progress):
+    words=line_text.split()
+    n=6 if wide else 4
+    at=min(int(u*len(words)),len(words)-1)
+    j=at//n*n
+    floor=405 if wide else 713
+    box(0,floor,w,h-floor,0,N)
+    for k in range(1 if wide else 2):
+        chunk=words[j+k*(n if wide else 2):j+(k+1)*(n if wide else 2)]
+        if not chunk: continue
+        size=42 if wide else 46
+        f=sk.Font(font,size)
+        factor=min(1,(w-(80 if wide else 96))/max(1,f.measureText(" ".join(chunk))))
+        f.setSize(size*factor)
+        x=(w-f.measureText(" ".join(chunk)))/2-(0 if wide else 14)
+        for z,word in enumerate(chunk):
+            active=j+k*2+z==at
+            c.drawString(word,x,floor+65+55*k,f,paint((A if not who else B) if active else W))
+            x+=f.measureText(word+" ")
+    box(0,floor,w*progress,5,0,B)
+
+
+def shot_for(line_text,topic):
+    import re
+    for pattern,shot in [('телефон|звон|сообщен','phone'),('волна|моря|вода|океан|плыв','wave'),
+                         ('ветер|воздух|пыль','wind'),('снег|лёд|льд|холод','ice'),
+                         ('машин|автобус|тормоз','bus'),('радио|эфир','radio'),('улиц|площад','street'),
+                         ('чай|стакан','tea'),('планет|экватор|земл|орбит','globe')]:
+        if re.search(pattern,line_text.lower()):return shot
+    return {"космос":"globe","время":"clock","Земля":"globe","еда":"pie","тайна":"letter",
+            "технологии":"tape","суперспособности":"star"}.get(topic,"flat")
+
+
+def guest(x,y,mouth,who,t):
+    c.save()
+    c.translate(x,y+3*sin(t*4))
+    dot(0,-6,82,N)
+    box(-76,-10,152,90,25,"692955" if who==2 else N)
+    box(-62,38,124,101,28,"5c53ae" if who==2 else "238495")
+    dot(0,-7,65,"ffbe89")
+    for d in (-1,1):
+        dot(27*d,-14,16,W)
+        dot(27*d-4,-13,9,N)
+        line(24*d,-39,40*d,-44,5,N)
+    box(-16,14,32,5+mouth*17,6,N)
+    if who==2:
+        for j in range(5):dot(-56+j*25,-52-12*sin(j),22,"692955")
+        dot(57,-52,12,A)
+    else:box(-72,-81,140,34,14,"316a8b")
+    c.restore()
+
+
+def stage(row,i,t,u,caption,who,mouth,wide):
+    shot=row["shots"][i] if row.get("shots") else shot_for(caption,row["topic"])
+    w,h=(960,405) if wide else (540,713)
+    x,y=(639,196) if wide else (282,221)
+    c.clear(col("101837"))
+    c.save()
+    z=1+.036*(1-cos(pi*u))+.085*max(0,1-t)
+    c.translate(w*.5,h*.5)
+    c.scale(z,z)
+    c.translate(-w*.5,-h*.5)
+    if shot=="wind": c.translate(2*sin(31*t),2*cos(23*t))
+    if shot in ("phone","flat","radio","street","store","cinema") and row.get("scene")=="city":
+        c.save()
+        c.scale(1.77,1.77)
+        c.translate(-490,0)
+        city(shot,5 if shot!="phone" else 1,t,u,caption)
+        c.restore()
+    else:
+        for a,b,r in stars[:80]: dot((a*2-t*4*r)%w,b%h,r,W)
+        box(x-233,y-158,466,318,34,"324a77")
+        box(x-225,y-150,450,302,29,"15264c")
+        if shot=="globe":
+            dot(x,y,128,B)
+            dot(x,y,123,"2968ad")
+            for k in range(7):
+                angle=t*(0 if "останов" in caption.lower() else .73)+k*1.63
+                if cos(angle)>0:
+                    lat=(k*41)%144-72
+                    dot(x+sin(angle)*(88-abs(lat)*.24),y+lat,13+10*cos(angle),"55c69c")
+            for dy,dx in [(0,122),(-105,61)]:
+                line(x-dx,y+dy,x+dx,y+dy,3,W)
+                dot(x+dx*sin(t),y+dy,7,A)
+            line(x-132,y+6,x+140,y+6,3,A)
+            poly(A,(x+155,y+6),(x+131,y-6),(x+131,y+18))
+        elif shot in ("bus","wind","street"):
+            for k in range(8):
+                bx=x-219+k*55
+                top=y-125+(k*37)%85
+                box(bx,top,52,y+75-top,3,"386386")
+                for j in range(3):box(bx+11,top+14+28*j,27,13,2,"8ecfe5")
+            box(x-220,y+70,440,55,7,N)
+            for k in range(6):box(x-206+k*72,y+94,44,5,1,W)
+            dx=x-109+(200*(u-.5) if shot=="bus" else 0)
+            dy=y-14-(35*sin(pi*u) if shot=="bus" and i<33 else 0)
+            box(dx,dy,218,87,14,A)
+            for k in range(5):box(dx+9+41*k,dy+11,35,38,6,N)
+            for k in (39,178):
+                dot(dx+k,dy+82,22,N)
+                dot(dx+k,dy+82,10,W)
+            if shot=="wind":
+                for k in range(60):
+                    bx=x-217+(k*53+t*370)%393
+                    by=y-108+(k*79)%215+9*sin(6*t+k)
+                    line(bx,by,bx+27,by-4,2+k%4,"f0bf88")
+        elif shot in ("ice","wave"):
+            dot(x+105,y-70,48,A)
+            poly("91cce1",(x-210,y+41),(x-120,y-83),(x-3,y+42))
+            for j,color in enumerate(("2481bc","55c7e4","2466a5")):
+                for k in range(50):
+                    dy=(7 if shot=="ice" else 30)*sin(k*.22-4*t+j)
+                    box(x-218+k*8.7,y+24+j*26+dy,10,105-j*26-dy,3,color)
+            if shot=="ice":box(x-185,y+38,365,31,11,W)
+        elif shot=="tea":
+            dx=x-65+60*min(.5,u)
+            box(x-207,y+78,414,21,5,"9d614d")
+            dot(dx+67,y+17,42,W)
+            dot(dx+67,y+17,25,"15264c")
+            box(dx-67,y-59,134,137,19,W)
+            box(dx-52,y-50,104,108,5,"c26530")
+            if i<60:
+                for k in range(8):
+                    v=max(0,min(1,(u-.32)*2-k*.045))
+                    dot(dx+35+157*v,y-44-65*sin(v*pi)+109*v,7,"ff994f")
+        elif shot in ("phone","radio"):
+            box(x-77,y-129,154,258,23,N)
+            box(x-67,y-112,134,208,14,"327997")
+            dot(x,y+56,25,B)
+            for j in range(14):
+                r=abs(sin(t*6+j)) * 29
+                line(x-52+j*8,y-35-r,x-52+j*8,y-35+r,4,W)
+        else:prop(shot,x,y,1.18,t)
+    text=caption.lower()
+    action=next((v for k,v in [("побеж","run"),("бегу","run"),("прыг","jump"),("упал","fall"),
+             ("плы","swim"),("невес","float"),("обер","turn"),("закрыл лицо","guard"),("рул","drive"),
+             ("телефон","phone"),("двер","door")] if k in text),"stand")
+    mood=next((v for k,v in [("страш","fear"),("холод","cold"),("устал","tired"),("смеш","laugh"),
+        ("зли","angry"),("один","sad"),("уверен","confident"),("почему","think"),("!","panic"),("?","surprise")] if k in text),"calm")
+    hx=(187 if wide else 146)+(75*u if action=="run" else 9*sin(t))
+    size=1.02 if wide else .94
+    hy=h-size*184
+    box(hx-81,h-14,169,16,8,N)
+    if action=="jump":hy-=95*4*u*(1-u)
+    if action=="float":hy-=48+37*sin(2*t)
+    if mood=="cold":hx+=3*sin(38*t)
+    hero(hx,hy,size,t,0 if who else mouth,action=="stand",False,mood,action)
+    if action=="phone":box(hx+72,hy-45,30,58,6,N)
+    if action=="door":dot(hx+102,hy+75,11,A)
+    if who:guest(w-112,h-138,mouth,who,t)
+    c.restore()
+    if not wide:label(row["hook"],265,49,32,A,462)

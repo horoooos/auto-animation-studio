@@ -95,6 +95,27 @@ def cover(row, folder):
 
     short = row["format"] == "Shorts"
     w, h = (1080, 1920) if short else (1920, 1080)
+    if row.get("scene") in ("city","spin","studio") and row.get("script"):
+        variant=row.get("variant",0)
+        s=sk.Surface(w,h)
+        a.c=s.getCanvas()
+        a.c.scale(2,2)
+        idx=min(len(row["script"])-1,[0,20,40][variant])
+        if row.get("scene")=="city" and not short:
+            a.city(["street","phone","cinema"][variant],1,1,.6,"")
+            a.hero(195,241,[1.22,1.52,.87][variant],1,.8,True,False,"panic")
+            title=["ГОРОД ПУСТ","КТО ЗВОНИТ?","Я ОДИН?"][variant]
+        else:
+            a.stage(row,idx,1.3,.51,row["script"][idx],0,.7,not short)
+            title=(["ЗЕМЛЯ ВСТАЛА","КУДА ЛЕТИМ?","ВОЛНА ИДЁТ"] if row.get("scene")=="spin" and not short else
+                [row["hook"],row["topic"].upper()+"?",row.get("series","Макс").upper()])[variant]
+        y=715 if short else 405
+        a.box(0,y,w/2,h/2-y,0,a.N)
+        a.label(title,w/4,y+86,74,[a.A,a.B,a.W][variant],w/2-60)
+        path=folder/row["cover"]
+        path.parent.mkdir(exist_ok=True,parents=True)
+        s.makeImageSnapshot().save(str(path))
+        return
     if row.get("scene") in ("basket","jump"):
         s=sk.Surface(w,h)
         a.c=s.getCanvas()

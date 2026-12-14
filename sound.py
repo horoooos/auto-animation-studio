@@ -12,24 +12,24 @@ def stamp(t):
 
 
 def speaker(lines,folder,pace,who):
-    name=("dmitri","denis")[who]
+    name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
     model=PiperVoice.load(f"voices/ru_RU-{name}-medium.onnx")
     for i,(person,line) in enumerate(lines):
         if person!=who:
             continue
-        chunks=[b.audio_float_array for b in model.synthesize(line,SynthesisConfig(length_scale=pace))]
+        chunks=[b.audio_float_array for b in model.synthesize(line,SynthesisConfig(length_scale=pace*(.96 if line.endswith("!") else 1.03 if line.endswith("?") else 1)))]
         x=np.concatenate(chunks)
         active=np.flatnonzero(abs(x)>.012)
         if not len(active):
             raise ValueError(f"Silent line {i}")
         x=x[max(0,active[0]-900):active[-1]+1800]
         if who:
-            x=np.interp(np.arange(0,len(x),1.09),np.arange(len(x)),x)
+            x=np.interp(np.arange(0,len(x),(1,1.09,1,.97,.93,1.06)[who]),np.arange(len(x)),x)
         np.save(folder/f"line-{i}.npy",(x*(.76/np.max(abs(x)))).astype("float32"))
         print("Speech",i+1,len(lines),flush=True)
 
 
-def assemble(lines,folder):
+def assemble(lines,folder,experiment=None,shots=()):
     import imageio_ffmpeg as ff
     import subprocess
     sizes=[len(np.load(folder/f"line-{i}.npy",mmap_mode="r")) for i in range(len(lines))]
@@ -37,7 +37,9 @@ def assemble(lines,folder):
     secs=(sum(sizes)+sum(gaps))/RATE+1.18
     long=len(lines)>=20
     # Keep speech natural. Never fill minutes with silence to pass the gate.
-    rate=secs/min(580,max(438,secs)) if long else max(1.,secs/58)
+    compact=experiment=="compact"
+    rate=secs/min(580,max(438,secs)) if long else (secs/min(27.5,max(21,secs)) if compact else max(1.,secs/58))
+    if compact and rate>1.19: rate=1.19
     if not .83<=rate<=1.19:
         raise ValueError(f"Speech outside timing budget: {secs:.1f}s")
     cues,subs=[],[]
@@ -54,7 +56,7 @@ def assemble(lines,folder):
             cues.append((start,end,who,line))
             subs.append(f"{i+1}\n{stamp(start)} --> {stamp(end)}\n{line}\n\n")
             out.writeframes(bytes(gaps[i]*2))
-        out.writeframes(bytes(2*max(RATE,30*RATE-out.tell())))
+        out.writeframes(bytes(2*RATE))
     (folder/"captions.srt").write_text("".join(subs),encoding="utf8")
     subprocess.run([ff.get_ffmpeg_exe(),"-loglevel","error","-y","-i",str(folder/"dry.wav"),
                     "-filter_threads","1","-af",f"atempo={rate:.7f}",str(folder/"speech.wav")],check=True)
@@ -77,14 +79,32 @@ def assemble(lines,folder):
             * np.exp(-5 * t / length)
         )
 
-    for i, t in enumerate(np.arange(0, cues[-2][0], 0.32)):
-        if i % 32 >= 16:
-            continue
-        ping(t, [220, 330, 440, 554, 494, 330, 277, 330][i % 8], 0.013, 0.48)
-        if i % 4 == 0:
-            ping(t, [110, 82, 92, 73][i // 4 % 4], 0.036, 1.4)
-    for i in range(1, len(lines), 9):
-        ping(cues[i][0] - 0.15, 880 if i % 2 else 660, 0.075, 0.28)
+    random=np.random.default_rng(814)
+    def noise(t,length,volume,span):
+        start=int(t*RATE)
+        section=audio[start:start+int(length*RATE)]
+        if len(section)<span:return
+        x=random.normal(0,1,len(section))
+        section+=volume*np.hanning(len(section))*np.convolve(x,np.ones(span)/np.sqrt(span),"same")
+    for i,(start,end,who,line) in enumerate(cues):
+        shot=shots[i] if i<len(shots) else ""
+        tense=shot in ("wind","wave","street") or "!" in line
+        notes=(147,220,294,349,330,294) if tense else (196,247,294,392,370,294)
+        if i<len(cues)-2:
+            for j,t in enumerate(np.arange(start,end,.29 if tense else .4)):
+                ping(t,notes[(i+j)%6],.018,.55)
+                if j%4==0:ping(t,notes[0]/2,.027,1.15)
+        if shot in ("wind","wave","ice"):
+            noise(start,end-start,.022,64)
+        if shot in ("street","bus"):
+            for j in range(10):ping(start+j*.12,129-6*j,.024,.41)
+            noise(start,1.35,.03,32)
+        if shot=="phone" or "звон" in line.lower():
+            for j in range(3):ping(start+.16*j,660+220*(j%2),.046,.28)
+        if shot=="street" or "побеж" in line.lower():
+            for t in np.arange(start,end,.37):noise(t,.115,.07,24)
+        if shot=="tea" or "мяч" in line.lower():ping(start+.23,237 if shot=="tea" else 95,.065,.37)
+        if i and i<len(shots) and shots[i]!=shots[i-1]:noise(max(0,start-.16),.22,.025,12)
     for i, hz in enumerate([440, 554, 660, 880]):
         ping(cues[-1][1] + i * 0.12, hz, 0.08, 0.72)
     audio[-300:] *= np.linspace(1, 0, 300)

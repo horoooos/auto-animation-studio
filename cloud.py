@@ -8,6 +8,9 @@ ROOT = Path("/tmp/episodes")
 URL = "https://raw.githubusercontent.com/horoooos/auto-animation-studio/main/editions/"
 lock = threading.Lock()
 jobs = {}
+attempts = {}
+errors = {}
+from editor import LONG, TIMES
 
 
 def today():
@@ -15,19 +18,18 @@ def today():
 
 
 def script(row, slot):
-    assert (row["format"] == "Shorts") == (slot < 2)
-    if row.get("script"):
-        lines = row["script"]
-    elif slot < 2:
-        lines = [row["title"]]
-        for i, beat in enumerate(row["beats"]):
-            lines += [(">" if i == 1 else "") + s for s in re.split(r"(?<=[.!?])\s+", beat)]
-    else:
-        raise ValueError("Long script missing")
-    count = len(" ".join(lines).split())
-    if not (55 <= count <= 112 if slot < 2 else 950 <= count <= 1320):
+    if slot not in range(len(TIMES)) or row["format"] != ("7–10 мин" if slot in LONG else "Shorts"):
+        raise ValueError("Format")
+    if row.get("reviewed") is not True or not row.get("source",{}).get("analysis") or not row.get("script"):
+        raise ValueError("Unreviewed")
+    lines=row["script"]
+    if row.get("shots") and len(lines)!=len(row["shots"]):
+        raise ValueError("Storyboard")
+    count=len(" ".join(lines).split())
+    if not (950<=count<=1320 if slot in LONG else 42<=count<=112):
         raise ValueError("Script length")
-    return [(int(s.startswith(">")), s.lstrip(">")) for s in lines]
+    other=2 if row.get("scene")=="spin" else row.get("guest",1)
+    return [(other if s.startswith(">") else 0,s.lstrip(">")) for s in lines]
 
 
 def movie(folder, slot):
@@ -43,8 +45,8 @@ def movie(folder, slot):
     voice = np.load(folder/"voice.npy", mmap_mode="r")
     cues = json.loads((folder/"cues.json").read_text())
     duration = len(voice)/RATE
-    wide = slot == 2
-    if not (420 <= duration <= 600 if wide else 30 <= duration <= 60):
+    wide = slot in LONG
+    if not (420 <= duration <= 600 if wide else 20 <= duration <= 60):
         raise ValueError(f"Duration {duration}")
     w,h = (960,540) if wide else (540,960)
     fps = 12
@@ -63,17 +65,17 @@ def movie(folder, slot):
             start,end,who,line=cues[i]
             u=max(0,min(1,(t-start)/max(.01,end-start)))
             a.c=c=surface.getCanvas()
+            samples=voice[int(t*RATE):int((t+.07)*RATE)]
+            mouth=min(1.,np.sqrt(np.mean(samples**2))*10)
+            if row.get("scene")=="spin" or (row.get("scene")=="city" and not wide) or row.get("scene")=="studio":
+                a.stage(row,i,t,u,line,who,mouth,wide)
+                a.subtitles(line,u,who,w,h,wide,t/duration)
+                p.stdin.write(surface.makeImageSnapshot().tobytes())
+                continue
             if row.get("scene") in ("basket","jump") and not wide:
                 sample=voice[int(t*RATE):int((t+.07)*RATE)]
                 a.experiment(row["scene"],i,u,t,0 if who else min(1.,np.sqrt(np.mean(sample**2))*10))
-                a.box(0,737,w,225,0,a.N)
-                words=line.split()
-                first=min(len(words)-1,int(u*len(words)))//6*6
-                for j in range(2):
-                    part=" ".join(words[first+j*3:first+j*3+3])
-                    if part:
-                        a.label(part,255,798+50*j,38,a.B if who else a.W,430)
-                a.box(0,738,w*t/duration,5,0,a.A)
+                a.subtitles(line,u,who,w,h,wide,t/duration)
                 p.stdin.write(surface.makeImageSnapshot().tobytes())
                 continue
             c.clear(a.col("161c43" if "снег" not in title else "365688"))
@@ -157,11 +159,15 @@ def movie(folder, slot):
 def run(key,slot):
     folder=ROOT/key
     try:
+        for old in list(jobs):
+            if old[:10]<key[:10] and re.fullmatch(r"\d{4}-\d\d-\d\d-[0-6]",old):
+                jobs.pop(old,None)
+                shutil.rmtree(ROOT/old,ignore_errors=True)
         folder.mkdir(parents=True,exist_ok=True)
         with urllib.request.urlopen(URL+key[:10]+".json",timeout=25) as f:
             data=json.load(f)
         row=data["items"][slot]
-        if data["day"]!=key[:10] or row["id"]!=key or key[:10]<'2026-12-13':
+        if data["day"]!=key[:10] or row["id"]!=key or key[:10]<'2026-12-15':
             raise ValueError("Invalid day")
         script(row,slot)
         (folder/"info.json").write_text(json.dumps(row,ensure_ascii=False))
@@ -171,6 +177,7 @@ def run(key,slot):
         jobs[key]="ready"
     except Exception as e:
         print(key,repr(e),flush=True)
+        errors[key]=jobs[key]+" · "+type(e).__name__
         jobs[key]="failed"
     finally:
         for tmp in folder.glob("line-*.npy"):
@@ -192,20 +199,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        m=re.fullmatch(r"/build/([012])",self.path)
+        m=re.fullmatch(r"/build/([0-6])",self.path)
         if not m:
             return self.send({},404)
         key=today()+"-"+m[1]
-        if jobs.get(key) or not lock.acquire(False):
+        if (jobs.get(key) and (jobs[key]!="failed" or attempts.get(key,0)>=2)) or not lock.acquire(False):
             return self.send({"state":jobs.get(key,"busy")})
+        attempts[key]=attempts.get(key,0)+1
+        errors.pop(key,None)
         jobs[key]="queued"
         threading.Thread(target=run,args=(key,int(m[1])),daemon=True).start()
         self.send({"state":"queued"},202)
 
     def do_GET(self):
         if self.path=="/":
-            return self.send({"day":today(),"jobs":jobs})
-        m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[012])/(episode.mp4|cover.png|info.json|duration|captions.srt)",self.path)
+            return self.send({"day":today(),"jobs":jobs,"slots":len(TIMES),"errors":errors,
+                              "retryable":[k for k in list(errors) if attempts.get(k,0)<2]})
+        m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[0-6])/(episode.mp4|cover.png|info.json|duration|captions.srt)",self.path)
         if not m or jobs.get(m[1])!="ready":
             return self.send({},404)
         path=ROOT/m[1]/m[2]
@@ -225,9 +235,10 @@ if __name__=="__main__":
         folder=ROOT/key
         import resource
         if phase=="voice":
-            for step in ("voice0","voice1","assemble"):
+            roles=sorted({w for w,_ in script(json.loads((folder/"info.json").read_text()),int(slot))})
+            for step in [f"voice{w}" for w in roles]+["assemble"]:
                 subprocess.run([sys.executable,__file__,step,key,slot],check=True)
-        elif phase in ("voice0","voice1"):
+        elif re.fullmatch("voice[0-5]",phase):
             import numpy as np
             # Limit ONNX to one worker on a fractional CPU container.
             import onnxruntime as ort
@@ -242,11 +253,11 @@ if __name__=="__main__":
             ort.InferenceSession=cpu_session
             from sound import speaker
             row=json.loads((folder/"info.json").read_text())
-            speaker(script(row,int(slot)),folder,1.1 if slot=="2" else 1.07,int(phase[-1]))
+            speaker(script(row,int(slot)),folder,1.11 if int(slot) in LONG else 1.04,int(phase[-1]))
         elif phase=="assemble":
             from sound import assemble
             row=json.loads((folder/"info.json").read_text())
-            cues,_=assemble(script(row,int(slot)),folder)
+            cues,_=assemble(script(row,int(slot)),folder,row.get("experiment"),row.get("shots",[]))
             (folder/"cues.json").write_text(json.dumps(cues))
         else:
             movie(folder,int(slot))

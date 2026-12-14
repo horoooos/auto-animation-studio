@@ -229,6 +229,7 @@ def parse_feed(raw):
         posts.append(
             {
                 "video": video,
+                "views":int(row.find(".//{*}statistics").get("views")) if row.find(".//{*}statistics") is not None and (row.find(".//{*}statistics").get("views") or "").isdigit() else None,
                 "title": row.findtext("{*}title"),
                 "date": stamp.isoformat(),
             }
@@ -268,14 +269,24 @@ def build(now):
                 }
             )
         )
-    days = issue_history(today, [{"day": str(START), "items": premiere}])
+    posts,ok=feed()
+    days = issue_history(today, [{"day": str(START), "items": premiere}],posts=posts)
     root = Path("web")
     for d in days:
         d["items"]=[r for r in d["items"] if not r.get("pending")]
         for row in d["items"]:
+            row.pop("draft",None)
+            from editor import series
+            row["series"]=series(row)
             cover(row, root)
+            if row["format"]!="Shorts" and row.get("reviewed") and row.get("scene") in ("city","spin","studio"):
+                row["variants"]=[row["cover"]]
+                for n in (1,2):
+                    name=row["cover"].replace(".png",f"-{n}.png")
+                    cover(dict(row,variant=n,cover=name),root)
+                    row["variants"].append(name)
     brand(root / "brand")
-    posts, ok = feed()
+
     return {
         "days": days,
         "channel": CHANNEL,

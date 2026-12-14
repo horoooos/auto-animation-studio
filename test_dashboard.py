@@ -20,7 +20,7 @@ class CalendarTests(unittest.TestCase):
         import json
         from pathlib import Path
         rows=json.loads(Path("editions/2026-12-15.json").read_text(encoding="utf8"))["items"]
-        self.assertEqual(len({r["source"]["video"] for r in rows}),3)
+        self.assertEqual(len({r["source"]["video"] for r in rows[:3]}),3)
         for row in rows:
             self.assertTrue(row["source"]["analysis"])
             self.assertEqual(tag_cost(row["tags"]),row["tagCost"])
@@ -90,7 +90,7 @@ class CalendarTests(unittest.TestCase):
         from editor import complete
         from unittest.mock import patch
         day="2032-03-04"
-        old={"items":[dict(id=f"{day}-{i}",title=str(i),source={"video":"abc"},script=["done"],reviewed=True) for i in range(3)]}
+        old={"items":[dict(id=f"{day}-{i}",title=str(i),source={"video":"abc"},script=["done"],reviewed=True) for i in range(7)]}
         old["items"][2].pop("script")
         old["items"][2].pop("reviewed")
         self.assertFalse(complete(old))
@@ -100,3 +100,26 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(new["items"][0]["script"],["done"])
             self.assertEqual(new["items"][2]["script"],["fixed"])
             self.assertTrue(complete(new))
+
+    def test_all_slots(self):
+        import json,art
+        from pathlib import Path
+        from cloud import script
+        from editor import TIMES,LONG,complete
+        day=json.loads(Path("editions/2026-12-15.json").read_text(encoding="utf8"))
+        self.assertTrue(complete(day))
+        self.assertEqual(len(set(TIMES)),7)
+        for i,row in enumerate(day["items"]):
+            self.assertEqual(TIMES[i],row["time"])
+            self.assertEqual(i in LONG,row["format"]=="7–10 мин")
+            lines=script(row,i)
+            if i>=3:
+                wide=i in LONG
+                w,h=(960,540) if wide else (540,960)
+                surface=art.sk.Surface(w,h)
+                art.c=surface.getCanvas()
+                for j,(who,line) in enumerate(lines):
+                    art.stage(row,j,1,.5,line,who,.5,wide)
+                    art.subtitles(line,.6,who,w,h,wide,.1)
+        with self.assertRaises(ValueError):script(day["items"][5],6)
+        with self.assertRaises(ValueError):script(dict(day["items"][6],reviewed=False),6)

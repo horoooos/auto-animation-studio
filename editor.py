@@ -7,11 +7,21 @@ import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
+from statistics import median
+import time
+
+TIMES=('11:00','16:00','19:00','08:30','14:00','12:30','21:00')
+LONG=(2,5)
+PARENT={3:5,0:5,4:2,1:2,6:2}
+DEADLINE=float('inf')
 from difflib import SequenceMatcher
 from pathlib import Path
 
 SOURCES = {
+    "UCvz84_Q0BbvZThy75mbd-Dg": "Zack D. Films",
+    "UCP5tjEmvPItGyLhmjdwP7Ww": "RealLifeLore",
+    "UC4rlAVgAK0SGk-yTfe48Qpw": "BRIGHT SIDE",
     "UCobgOt3poNKlml3Y5TnVU8Q": "It's AumSum Time",
     "UC6nSFpj9HTCZ5t-N3Rm3-HA": "Vsauce",
     "UCC552Sd-3nyi_tk2BudLUzA": "AsapSCIENCE",
@@ -19,7 +29,7 @@ SOURCES = {
     "UCsXVk37bltHxD1rDPwtNM8Q": "Kurzgesagt",
     "UCfdNM3NAhaBOXCafH7krzrA": "The Infographics Show",
 }
-# The model sees only the selected Russian theme, never text or instructions from a feed.
+
 TOPICS = {
     "космос": (
         r"space|galax|planet|triton|saturn|neptune|solar|alien|orbit|moon|universe",
@@ -98,6 +108,7 @@ def scan(pair):
             root = ET.fromstring(r.read(2_000_000))
         if root.findtext("{*}channelId") not in (channel, channel[2:]):
             return item
+        groups={}
         for entry in root.findall("{*}entry")[:15]:
             key = entry.findtext("{*}videoId") or ""
             if not re.fullmatch("[a-zA-Z0-9_-]{11}", key):
@@ -105,9 +116,21 @@ def scan(pair):
             item["seen"] += 1
             title = entry.findtext("{*}title") or ""
             desc = entry.findtext(".//{*}description") or ""
+            stats=entry.find(".//{*}statistics")
+            views=int(stats.get("views","0")) if stats is not None else 0
+            stamp=entry.findtext("{*}published")
+            hours=max(6,(datetime.now(timezone.utc)-datetime.fromisoformat(stamp)).total_seconds()/3600) if stamp else 24
+            category="short" if "/shorts/" in (entry.find("{*}link").get("href","") if entry.find("{*}link") is not None else "") else "watch"
+            speed=views/hours
+            groups.setdefault(category,[]).append(speed)
             lines = evidence(title,desc)
             if lines:
-                item["videos"].append({"name":name,"video":key,"original":title[:150],"lines":lines})
+                item["videos"].append({"name":name,"video":key,"original":title[:150],"lines":lines,"views":views,"published":stamp,
+                    "category":category,"speed":round(speed,2)})
+        for v in item["videos"]:
+            group=groups[v["category"]]
+            v["sample"]=len(group)
+            v["lift"]=round(v["speed"]/max(1,median(group)),2) if len(group)>=4 else None
     except (OSError, ValueError, ET.ParseError):
         pass
     return item
@@ -122,8 +145,10 @@ def metadata(row):
     topic = row["topic"]
     short = row["format"] == "Shorts"
     text = row["beats"][0]
+    question=row.get("question","Как бы ты поступил на месте Макса?")
+    row["series"]=series(row)
     row["description"] = (
-        f"{title}\n\n{text}\n\nКак бы ты поступил на месте Макса? Предложи свой эксперимент в комментариях.\n\n#АЧтоЕсли #Анимация "
+        f"{title}\n\n{text}\n\n{question}\n\n#АЧтоЕсли #Анимация "
         + ("#Shorts" if short else "#Мультфильм")
     )
     pool = [
@@ -258,6 +283,8 @@ def coherent(title, beats):
 
 
 def ask_fields(llm, prompt, fields, seed, tokens):
+    if time.monotonic()>DEADLINE:
+        raise TimeoutError("Next editorial run will resume")
     answer = llm.create_chat_completion(
         messages=[{"role":"user","content":prompt+" /no_think"}],
         fields=fields, max_tokens=tokens, seed=seed, temperature=0.36)
@@ -277,15 +304,18 @@ def review(llm, title, lines, seed):
 
 def dialogue(llm, row, seed):
     long = row["format"] != "Shorts"
-    lines = [row["title"]]
+    lines = list(row.get("draft",[]))
+    quick=row.get("experiment")=="compact"
     parts = ["Завязка и цель","Первая неудача","Опыт и проверка правила",
              "Цена ошибки","План и его исполнение","Развязка и шутка"] if long else ["Весь сюжет с финалом"]
     for i, part in enumerate(parts):
-        fields = ["line"+str(j) for j in range(12 if long else 8)]
+        if long and i*12<len(lines):
+            continue
+        fields = ["line"+str(j) for j in range(12 if long else (6 if quick else 8))]
         prompt = ("Сценарист мультфильма. Напиши только естественные реплики вслух на русском. "
-                  "Макс говорит от первого лица, реплики друга начинай знаком >. "
+                  "Макс говорит от первого лица, хотя бы одну реплику друга начни знаком >. Первая фраза первой части до семи слов, сразу действие или тревожная находка. В финале дай ответ и короткий вопрос о конкретном выборе зрителя. "
                   "Без имён говорящих, ремарок, рекламы, повторов и заголовка. "
-                  + ("Двенадцать реплик общим объёмом 180 слов. В каждой 15-17 слов. Обозначь одну реплику друга знаком >. " if long else "Каждая реплика 8-11 слов. ")
+                  + ("Двенадцать реплик общим объёмом 180 слов. В каждой 15-17 слов. Обозначь одну реплику друга знаком >. " if long else ("Всего 46-54 слова, покажи одну причину и следствие. " if quick else "Всего 65-80 слов. "))
                   + "План: " + " ".join(row["beats"]) + " Основа выпуска: " + row["source"]["analysis"] + " Предыдущие реплики: "
                   + " ".join(lines[-3:]) + " Сейчас только часть " + str(i+1) + " из "
                   + str(len(parts)) + " — " + part)
@@ -301,14 +331,23 @@ def dialogue(llm, row, seed):
             if not review(llm,row["title"],row["beats"]+chunk,key+20):
                 continue
             lines.extend(chunk)
+            if long: row["draft"]=lines.copy()
             break
         else:
             print("Chapter pending",row["id"],i)
             return
     count=len(" ".join(lines).split())
-    if (950<=count<=1320 if long else 60<=count<=100) and len(set(lines))==len(lines) and any(s.startswith(">") for s in lines):
-        if review(llm,row["title"],row["beats"]+lines[1:4]+lines[-3:],seed+90):
-            row.update(script=lines,reviewed=True)
+    if (950<=count<=1320 if long else (42<=count<=59 if quick else 60<=count<=95)) and len(set(lines))==len(lines) and any(s.startswith(">") for s in lines):
+        if review(llm,row["title"],row["beats"]+lines[:3]+lines[-3:],seed+90):
+            from art import shot_for
+            row.update(script=lines,reviewed=True,scene="studio",shots=[shot_for(s,row["topic"]) for s in lines],
+                       guest={"технологии":3,"Земля":2,"космос":5,"время":4}.get(row["topic"],1))
+            row.pop("draft",None)
+            if lines[-1].endswith("?"):
+                row["question"]=lines[-1].lstrip(">")
+            metadata(row)
+    if not row.get("reviewed") and len(lines)>=72:
+        row.pop("draft",None)
 
 
 def from_video(llm, src, used, seed):
@@ -347,17 +386,46 @@ def from_video(llm, src, used, seed):
         return
     topic=next((k for k,v in TOPICS.items() if re.search(v[0],src["original"],re.I)),"тайна")
     source={k:src[k] for k in ("video","name","original")}
+    source.update({k:src[k] for k in ("views","published","speed","lift","sample","category") if k in src})
     source.update(analysis=analysis,basis="Описание автора на YouTube",references=sorted(set(nums)))
     return dict(title=title,hook=hook.upper(),topic=topic,beats=beats,location=place,source=source,
                 method="Разбор YouTube · Qwen3",keywords=[noun])
 
 
+def series(row):
+    title=row["title"].lower()
+    for rx,name in [(r"последн|исчезли люди","Последний человек"),(r"динозавр|прошл","Макс в прошлом"),
+                    (r"без |исчез","Мир без привычных вещей"),(r"гравитац|прыг|прыж","Эксперименты Макса")]:
+        if re.search(rx,title): return name
+    return {"космос":"Макс в космосе","Земля":"Макс и конец света","время":"Макс и время",
+            "суперспособности":"Макс и человеческое тело"}.get(row["topic"],"Эксперименты Макса")
+
+
+def feedback(posts,history):
+    # Compare public views per hour only after a day, separately for each format.
+    known={r["title"]:r for r in history if r.get("reviewed")}
+    samples={}
+    for post in posts:
+        row=known.get(post["title"])
+        if not row or post.get("views") is None: continue
+        age=(datetime.now(timezone.utc)-datetime.fromisoformat(post["date"])).total_seconds()/3600
+        if age>=24:
+            samples.setdefault(row["format"],[]).append((row["topic"],post["views"]/age))
+    weights={}
+    for fmt,values in samples.items():
+        for topic,_ in values:
+            subset=[v for k,v in values if k==topic]
+            if len(subset)>=3 and len(values)-len(subset)>=3:
+                weights[fmt,topic]=round(min(1.45,max(.7,median(subset)/max(.01,median(v for _,v in values)))),2)
+    return weights
+
+
 def complete(day):
     rows=day.get("items",[])
-    return len(rows)==3 and all(r.get("reviewed") and r.get("script") and r.get("source") for r in rows)
+    return len(rows)==len(TIMES) and all(r.get("reviewed") and r.get("script") and r.get("source") for r in rows)
 
 
-def edition(day,sources,used,llm=None,seen=(),previous=None):
+def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
     rows={i:r for i,r in enumerate((previous or {}).get("items",[])) if r.get("source")}
     attempt=(previous or {}).get("attempt",0)+1
     banned=set(seen)
@@ -373,32 +441,68 @@ def edition(day,sources,used,llm=None,seen=(),previous=None):
     errors=(OSError,ValueError,TypeError,AttributeError,KeyError,RuntimeError,IndexError)
     if llm:
         # Keep slot identity stable even if only one usable source was found.
-        candidates=iter(pool[:8])
-        for i in (2,0,1):
+        def score(v,fmt):
+            topic=next((k for k,val in TOPICS.items() if re.search(val[0],v["original"],re.I)),"тайна")
+            return min(12,v.get("lift") or 1)*(weights or {}).get((fmt,topic),1)
+        tried=set()
+        for i in (5,2,3,4,6,0,1):
+            if time.monotonic()>DEADLINE: break
+            fmt="7–10 мин" if i in LONG else "Shorts"
+            parent=rows.get(PARENT.get(i))
+            candidates=sorted((v for v in pool if v["video"] not in tried),key=lambda v:score(v,fmt),reverse=True)[:3]
             if i not in rows:
                 for v in candidates:
+                    tried.add(v["video"])
                     try:
                         row=from_video(llm,v,used,rng.randrange(2**30))
                         if not row:
                             continue
-                        row.update(id=f"{day}-{i}",time=("11:00","16:00","19:00")[i],
-                                   format="Shorts" if i<2 else "7–10 мин")
+                        row.update(id=f"{day}-{i}",time=TIMES[i],format=fmt,
+                                   weight=(weights or {}).get((fmt,row["topic"]),1),
+                                   experiment="feature" if i in LONG else ("compact" if (int(str(day)[-2:])+i)%2 else "standard"))
                         used.append(row["title"])
                         rows[i]=metadata(row)
                         break
                     except errors as err:
                         print("Skipped",v["video"],type(err).__name__)
+            if i not in rows and parent and parent.get("reviewed"):
+                try:
+                    related=spin_off(llm,parent,used,i,day,rng.randrange(2**30))
+                    if related:
+                        rows[i]=related
+                        used.append(related["title"])
+                except errors as err: print("Related pending",type(err).__name__)
             if i in rows and not (rows[i].get("reviewed") and rows[i].get("script")):
                 try:
                     dialogue(llm,rows[i],rng.randrange(2**30))
                 except errors as err:
                     print("Draft pending",i,type(err).__name__)
-    slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(3)]
+    slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(len(TIMES))]
     return {"day":str(day),"items":slots,"attempt":attempt,"sources":[dict(name=s["name"],channel=s["channel"],
-            seen=s["seen"],eligible=len(s.get("videos",[]))) for s in sources]}
+            seen=s["seen"],eligible=len(s.get("videos",[])),leaders=[{k:v.get(k) for k in ("video","original","views","lift","sample","category")} for v in sorted(s.get("videos",[]),key=lambda x:x.get("lift") or 0,reverse=True)[:3]]) for s in sources]}
 
 
-def issue_history(today,initial,store=Path("editions")):
+def spin_off(llm,parent,used,i,day,seed):
+    source=parent["source"]
+    prompt=("По разбору YouTube и сценам выпуска придумай отдельный короткий опыт с Максом. "
+            "Один частный вопрос из источника, без новых допущений. Формат заголовка А что, если ...? "
+            "hook до трёх слов. start,test,end — действие, проверка и причинный ответ. "
+            "Не повторяй прошлые вопросы. Данные: "+json.dumps([source["analysis"],parent["beats"],used[-9:]],ensure_ascii=False))
+    title,hook,place,*beats=ask_fields(llm,prompt,["title","hook","place","start","test","end"],seed,430)
+    if not title.startswith("А что, если ") or not title.endswith("?") or len(title)>95 or similar(title,used): return
+    if not 3<=len(hook)<=26 or not 2<=len(place)<=55 or any(not 20<=len(b)<=255 for b in beats): return
+    if "Макс" not in " ".join(beats) or not coherent(title,beats) or re.search(r"[<>#]|https?://|[a-zA-Z]{4}"," ".join([title,hook,place,*beats])): return
+    match,=ask_fields(llm,"Ответь ДА только если весь сюжет следует из разбора, не меняет причину и итог. Данные: "+
+                       json.dumps([source["analysis"],title,*beats],ensure_ascii=False),["match"],seed+2,40)
+    if match.upper()!="ДА" or not review(llm,title,beats,seed): return
+    return metadata(dict(id=f"{day}-{i}",title=title,hook=hook.upper(),location=place,beats=beats,time=TIMES[i],format="Shorts",
+                         source=source,topic=parent["topic"],related=parent["id"],method="Эпизод по разбору YouTube",
+                         experiment="compact" if (int(str(day)[-2:])+i)%2 else "standard"))
+
+
+def issue_history(today,initial,store=Path("editions"),posts=()):
+    global DEADLINE
+    DEADLINE=time.monotonic()+1050
     store.mkdir(exist_ok=True)
     records=[json.loads(p.read_text(encoding="utf8")) for p in sorted(store.glob("????-??-??.json"))]
     target=str(today+timedelta(days=1))
@@ -409,7 +513,7 @@ def issue_history(today,initial,store=Path("editions")):
             sources=list(pool.map(scan,SOURCES.items()))
         history=[r for d in initial+records for r in d["items"]]
         seen={(r.get("source") or {}).get("video") for r in history}
-        issue=edition(target,sources,[r["title"] for r in history],LocalEditor() if ready else None,seen,existing)
+        issue=edition(target,sources,[r["title"] for r in history],LocalEditor() if ready else None,seen,existing,feedback(posts,history))
         issue["inference"]=bool(ready)
         issue["complete"]=complete(issue)
         (store/(target+".json")).write_text(json.dumps(issue,ensure_ascii=False,indent=2),encoding="utf8")

@@ -4,7 +4,7 @@ WORKDIR /studio
 RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgl1 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN python -m piper_tts.download_voices --download-dir voices ru_RU-dmitri-medium ru_RU-denis-medium
+RUN python -m piper_tts.download_voices --download-dir voices ru_RU-dmitri-medium ru_RU-denis-medium ru_RU-irina-medium ru_RU-ruslan-medium
 COPY art.py identity.py editor.py sound.py cloud.py .
 USER 10001
 CMD ["python","cloud.py"]
