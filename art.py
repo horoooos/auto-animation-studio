@@ -479,3 +479,110 @@ def scenery(chapter, lit, tower):
             box(536, 114, 251, 207, 14, "287fbf")
             box(548, 126, 227, 183, 12, "194979")
             dot(753, 213, 10, A)
+
+def experiment(kind, i, u, t, mouth, poster=False):
+    """Story-specific camera and action in 540x960 portrait coordinates."""
+    phase = u*u*(3-2*u)
+    c.save()
+    c.clear(col("192243"))
+    if kind=="basket":
+        zoom=1+.09*(sin(.85*t)+1)/2
+        c.translate(270,380)
+        c.scale(zoom,zoom)
+        c.translate(-270,-380)
+        for k in range(5):
+            box(k*128-40,72,113,480,6,"34466d")
+            for j in range(3):
+                box(k*128-34,121+j*103,101,93,4,"70a8c9" if j<2 else "5378a0")
+        for k in range(4):
+            box(0,535+k*36,540,36,0,["563554","ad5043"][k%2])
+        box(0,674,540,110,0,"e9a365")
+        for k in range(-4,6):
+            line(270+k*54,674,270+k*85,765,2,"b7694b")
+        line(0,717,540,717,5,W)
+        box(461,226,28,178,4,N)
+        box(466,230,17,168,4,W)
+        for k in range(6):
+            line(369+k*16,357,391+k*8,417,2,W)
+        for k in range(3):
+            line(375+5*k,370+16*k,444-5*k,370+16*k,2,W)
+        line(362,355,465,355,10,"ff5038")
+        if poster: i,u,phase=7,.45,.45
+        trajectory=[(229,534),(229,534),(361,92),(439,202),(229,534),(361,92),
+                    (223,410),(223,410),(412,520),(412,558)]
+        x,y=trajectory[i]
+        ex,ey=trajectory[i+1]
+        x+=(ex-x)*phase
+        y+=(ey-y)*phase
+        if i==3:
+            for n in range(17):
+                z=n/16
+                dot(229+184*z,534-177*z-580*z*(1-z),4,W)
+            x,y=229,534
+        if i==7:
+            x=223+189*min(1,phase*1.6)
+            y=410-205*min(1,phase*1.6)+315*max(0,(phase-.625)/.375)
+        if i in (7,8):
+            f=phase if i==7 else 1
+            hx=120+171*f
+            hy=378-184*f
+        else:
+            hx,hy=121,514 if i<6 else 514-136*phase
+        hero(hx,hy,.91,t,mouth,True)
+        c.save()
+        c.translate(x,y)
+        c.rotate(120*t)
+        dot(0,0,35,N)
+        dot(0,0,31,"ff8338")
+        line(-30,0,30,0,3,N)
+        line(0,-30,0,30,3,N)
+        for side in (-1,1):
+            for j in range(-6,6):
+                line(side*(15+j*j*.35),j*3,side*(15+(j+1)**2*.35),(j+1)*3,2,N)
+        c.restore()
+        if not poster and i in (3,4):
+            box(25,159,168,38,19,N)
+            label("ПОВТОР",109,186,20,B)
+    else:
+        for x,y,r in stars[:80]:
+            dot(x,y,r,W)
+        if i<2 or i==8:
+            c.translate(0,4*sin(31*t)*(1-u))
+            for j in range(4):
+                box(0,295+j*68,540,76,0,"343861")
+                for k in range(11):
+                    x=k*53+7
+                    y=285+j*68-31*abs(sin(t*4))
+                    box(x-17,y+7,34,41,12,[B,A,"cf5280","7c70cd"][(j+k)%4])
+                    dot(x,y,15,"eda17f")
+                    line(x-10,y+16,x-23,y-13,7,"eda17f")
+            box(0,572,540,200,0,"217677")
+            line(0,622,540,622,6,W)
+            hero(153,520-74*abs(sin(4*t)),1,t,mouth,True)
+            box(340,484,121,84,15,N)
+            dot(402,525,31,"484d78")
+            dot(402,525,19,B)
+            dot(402,525,12,N)
+            for x in (350,456):
+                line(401,563,x,705,10,N)
+        else:
+            z=sin(pi*u)**2
+            y=338+(9*z if i==5 else 0)
+            dot(293,y,154,"3251a4")
+            dot(285,y-9,143,"399ce3")
+            poly("5ac69a",(166,y-45),(218,y-116),(280,y-93),(256,y-46),(283,y-16),(203,y+3))
+            poly("4dba86",(309,y-32),(401,y-58),(422,y+10),(365,y+106),(336,y+66))
+            n=14 if i>=4 else 2
+            for k in range(n):
+                c.save()
+                c.translate(293,y)
+                c.rotate(180*k+18 if n==2 else (k-7)*10)
+                h=-156-(44*z if i in (2,3,5,7) else 12)
+                line(0,h,0,h-19,7,W)
+                line(-8,h-13,8,h-13,5,W)
+                dot(0,h-23,7,A)
+                c.restore()
+            hero(104,580,.82,t,mouth,True)
+            if i>=4:
+                label("МАСШТАБ УСЛОВНЫЙ",346,648,15,W,280)
+    c.restore()

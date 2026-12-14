@@ -35,7 +35,7 @@ jobs:
           python - <<'PY'
           import json, subprocess, sys
           from cloud import ROOT, script
-          row = json.load(open("editions/2026-12-13.json"))["items"][0]
+          row = json.load(open("editions/2026-12-15.json"))["items"][0]
           assert {w for w,s in script(row,0)} == {0,1}
           folder = ROOT/"fixture"
           folder.mkdir(parents=True, exist_ok=True)

@@ -63,6 +63,19 @@ def movie(folder, slot):
             start,end,who,line=cues[i]
             u=max(0,min(1,(t-start)/max(.01,end-start)))
             a.c=c=surface.getCanvas()
+            if row.get("scene") in ("basket","jump") and not wide:
+                sample=voice[int(t*RATE):int((t+.07)*RATE)]
+                a.experiment(row["scene"],i,u,t,0 if who else min(1.,np.sqrt(np.mean(sample**2))*10))
+                a.box(0,737,w,225,0,a.N)
+                words=line.split()
+                first=min(len(words)-1,int(u*len(words)))//6*6
+                for j in range(2):
+                    part=" ".join(words[first+j*3:first+j*3+3])
+                    if part:
+                        a.label(part,255,798+50*j,38,a.B if who else a.W,430)
+                a.box(0,738,w*t/duration,5,0,a.A)
+                p.stdin.write(surface.makeImageSnapshot().tobytes())
+                continue
             c.clear(a.col("161c43" if "снег" not in title else "365688"))
             for x,y,r in a.stars[:70]:
                 a.dot((x-t*3)%w,y*h/850,r,a.W)

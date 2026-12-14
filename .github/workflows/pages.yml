@@ -18,7 +18,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +32,7 @@ jobs:
       - id: issue
         run: |
           tomorrow=$(TZ=Europe/Moscow date -d tomorrow +%F)
-          if ! grep -qs '"inference": true' "editions/$tomorrow.json"; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          if ! grep -Eqs '"(inference|curated)": true' "editions/$tomorrow.json"; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Load offline editor for the new Pages edition
         if: steps.issue.outputs.new == 'yes'
         continue-on-error: true

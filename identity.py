@@ -95,6 +95,18 @@ def cover(row, folder):
 
     short = row["format"] == "Shorts"
     w, h = (1080, 1920) if short else (1920, 1080)
+    if row.get("scene") in ("basket","jump"):
+        s=sk.Surface(w,h)
+        a.c=s.getCanvas()
+        a.c.scale(2,2)
+        a.experiment(row["scene"],4,.55,1.3,.55,True)
+        a.box(0,746,540,214,0,a.N)
+        a.label(row["hook"],270,833,52,a.A,498)
+        a.label("А ЧТО, ЕСЛИ…",270,891,22,a.B)
+        path=folder/row["cover"]
+        path.parent.mkdir(exist_ok=True,parents=True)
+        s.makeImageSnapshot().save(str(path))
+        return
     seed = int.from_bytes(row["title"].encode(), "big") % 2147483647
     hue = random.Random(seed).choice(["4633a1", "205b89", "802157", "184d68", "514899"])
     s = sky(w, h, hue, seed)

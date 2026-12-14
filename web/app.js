@@ -12,7 +12,7 @@ let data;
 function plan(){
   const rows=data.days.find(d=>d.day===$('day').value)?.items||[];
   $('ideas').replaceChildren();
-  if(!rows.length)$('ideas').append(el('p','Запас идей исчерпан. Требуются новые темы.'));
+  if(!rows.length)$('ideas').append(el('p','Пока нет выпусков с подтверждённым источником. Видео без разбора сюда не попадают.'));
   for(const item of rows){
     const card=el('details',''),top=el('summary',''),slot=el('div',''),name=el('div',''),beats=el('ol','');
     slot.append(el('time',item.time),el('span',item.format));
@@ -22,10 +22,14 @@ function plan(){
     card.append(top,beats);
     const post=data.posts.find(p=>p.title===item.title);
     if(post)card.append(link('Найдено в ленте YouTube','https://www.youtube.com/watch?v='+encodeURIComponent(post.video)));
+    if(item.source?.analysis){
+      const src=item.source;
+      card.append(el('h3','Оригинал на YouTube'),link(src.name+' · '+src.original,'https://www.youtube.com/watch?v='+encodeURIComponent(src.video)),el('p',src.basis),el('p',src.analysis),el('h3','Версия Макса'),beats);
+    }
     if(item.cover){
       const pic=el('img','');pic.src=item.cover;pic.alt=item.title;pic.loading='lazy';pic.style='width:100%;max-height:350px;object-fit:contain;margin:12px auto';
       card.append(pic,link('Открыть превью',item.cover),el('p',item.method+' · '+item.topic));
-      if(item.source)card.append(link('Тема из ленты '+item.source.name,'https://www.youtube.com/watch?v='+encodeURIComponent(item.source.video)));
+      if(item.source&&!item.source.analysis)card.append(link('Тема из ленты '+item.source.name,'https://www.youtube.com/watch?v='+encodeURIComponent(item.source.video)));
       const desc=el('p',item.description);desc.style.whiteSpace='pre-line';
       const copyDesc=el('button','Скопировать описание');copyDesc.onclick=async()=>{try{await navigator.clipboard.writeText(item.description);copyDesc.textContent='Скопировано'}catch{copyDesc.textContent='Выдели описание выше'}};
       card.append(el('h3','Описание'),desc,copyDesc,el('h3','Теги · '+item.tags.length+' шт. · '+item.tagCost+'/500'),el('p',item.tags.join(', ')));
@@ -42,7 +46,7 @@ function plan(){
     $('ideas').append(card);
   }
   const sources=data.days.find(d=>d.day===$('day').value)?.sources||[];
-  $('sources').textContent=sources.map(s=>s.name+' · '+s.seen).join('   /   ')||'Стартовая подборка студии';
+  $('sources').textContent=sources.map(s=>s.name+' · '+s.seen+(s.eligible!=null?' (с материалом для разбора '+s.eligible+')':'')).join('   /   ')||(rows.some(r=>r.source?.analysis)?'Отобрано вручную · '+rows.length+' видео':'Архив');
 }
 async function status(){
  const res=await fetch('status.json',{cache:'no-store'});
@@ -54,13 +58,13 @@ async function status(){
  const stale=Date.now()-Date.parse(d.updated)>13*3600000;
  $('flags').replaceChildren(el('span',stale?'План устарел':'План собран',stale?'warn':''),el('span',d.feedOK&&d.posts.length?'Есть видео в ленте':'Публикации не подтверждены','warn'));
  const today=d.days.find(day=>day.day===d.today);
- $('count').textContent=today?.items.length===3?'2 Shorts + 1 выпуск':'Нет плана';
+ $('count').textContent=today?today.items.filter(r=>r.reviewed&&r.script).length+' из 3 готовы к сборке':'Нет плана';
  $('day').replaceChildren();
  for(const entry of [...d.days].reverse()){
    const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • сегодня':entry.day>d.today?' • завтра':''));
    opt.value=entry.day;$('day').append(opt);
  }
- $('day').value=d.days.some(x=>x.day===keep)?keep:d.days.at(-1).day;
+ $('day').value=d.days.some(x=>x.day===keep)?keep:([...d.days].reverse().find(x=>x.items.length)||d.days.at(-1)).day;
  plan();
  $('total').textContent=d.feedOK?d.posts.length+' видео':'Нет связи';
  $('feed').textContent=d.feedOK?'Проверено '+date(d.updated):'Лента недоступна';
@@ -118,7 +122,7 @@ async function renderStatus(slot){
       box.append(link('Смотреть MP4',target+'episode.mp4'),el('br',''),link('Обложка',target+'cover.png'),el('br',''),link('Субтитры',target+'captions.srt'));
     }else if(state){
       box.append(el('span',({queued:'В очереди',voice:'Озвучка',movie:'Анимация',failed:'Ошибка сборки'})[state]||state));
-    }else if(row.script||i<2){
+    }else if(row.script&&row.reviewed){
       const b=el('button','Собрать '+(i<2?'Shorts '+(i+1):'выпуск'));
       b.disabled=Object.values(jobs).some(x=>['movie','voice','queued'].includes(x));
       b.onclick=()=>renderStatus(i);box.append(b);

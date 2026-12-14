@@ -4,27 +4,27 @@ from editor import edition, tag_cost
 
 
 class CalendarTests(unittest.TestCase):
+    def test_no_title_only_or_recycled_source(self):
+        from unittest.mock import patch
+        from editor import evidence
+        self.assertFalse(evidence("What if gravity disappeared?", "Subscribe now!"))
+        self.assertFalse(edition("2030-01-02",[],[])["items"])
+        video=dict(video="bJ_F765NMD0",original="What if gravity disappeared?",
+                   name="Channel",lines=["a","b","c","d"])
+        feed=[dict(name="Channel",channel="id",seen=1,videos=[video])]
+        with patch("editor.from_video") as writer:
+            self.assertFalse(edition("2030-01-02",feed,[],object(),{"bJ_F765NMD0"})["items"])
+            writer.assert_not_called()
+
     def test_calendar(self):
-        day = edition(
-            "2027-12-31",
-            [
-                {
-                    "name": "Channel",
-                    "channel": "id",
-                    "seen": 1,
-                    "hits": [("космос", "0123456789A")],
-                }
-            ],
-            [],
-        )
-        self.assertEqual(len(day["items"]), 3)
-        self.assertEqual(day["items"][0]["topic"], "космос")
-        self.assertEqual(day["items"][0]["source"]["video"], "0123456789A")
-        for row in day["items"]:
-            self.assertLessEqual(tag_cost(row["tags"]), 500)
-            self.assertEqual(len(row["tags"]), len(set(row["tags"])))
-            self.assertGreater(tag_cost(row["tags"]), 460)
-        self.assertEqual(day["items"][2]["time"], "19:00")
+        import json
+        from pathlib import Path
+        rows=json.loads(Path("editions/2026-12-15.json").read_text(encoding="utf8"))["items"]
+        self.assertEqual(len({r["source"]["video"] for r in rows}),3)
+        for row in rows:
+            self.assertTrue(row["source"]["analysis"])
+            self.assertEqual(tag_cost(row["tags"]),row["tagCost"])
+            self.assertTrue(row.get("script") or not row.get("reviewed"))
 
     def test_channel(self):
         from dashboard import CHANNEL, parse_feed
@@ -64,11 +64,12 @@ class CalendarTests(unittest.TestCase):
     def test_model_failure(self):
         from unittest.mock import Mock
 
-        from editor import neural
+        from editor import from_video
 
         model = Mock()
         model.create_chat_completion.side_effect = TimeoutError()
-        self.assertIsNone(neural(model, "Земля", [], 12))
+        with self.assertRaises(TimeoutError):
+            from_video(model,dict(original="What if?",lines=[]),[],12)
 
     def test_reject_contradiction(self):
         from unittest.mock import Mock
@@ -76,3 +77,11 @@ class CalendarTests(unittest.TestCase):
         m=Mock()
         m.create_chat_completion.return_value={"choices":[{"message":{"content":'{"reason":"Звонок пропал без объяснения после включения громкости","verdict":"БРАК"}'}}]}
         self.assertFalse(review(m,"Часы",["Макс включил звук."],123))
+
+    def test_story_frames(self):
+        import art
+        for scene in ("basket","jump"):
+            surf=art.sk.Surface(540,960)
+            art.c=surf.getCanvas()
+            for i in range(9):
+                art.experiment(scene,i,.5,3+i,.4)

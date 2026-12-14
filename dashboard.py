@@ -271,6 +271,7 @@ def build(now):
     days = issue_history(today, [{"day": str(START), "items": premiere}])
     root = Path("web")
     for d in days:
+        d["items"]=[r for r in d["items"] if not r.get("pending")]
         for row in d["items"]:
             cover(row, root)
     brand(root / "brand")
