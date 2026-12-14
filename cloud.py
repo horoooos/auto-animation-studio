@@ -1,4 +1,4 @@
-"""Only today's public studio edition. No client-supplied scripts or URLs."""
+"""Only the current production day, starting at 23:00 MSK. No client-supplied scripts or URLs."""
 import json, os, re, sys, threading, subprocess, urllib.request, shutil
 from datetime import datetime, timezone, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +14,7 @@ from editor import LONG, TIMES
 
 
 def today():
-    return str(datetime.now(timezone(timedelta(hours=3))).date())
+    return str((datetime.now(timezone(timedelta(hours=3)))+timedelta(hours=1)).date())
 
 
 def script(row, slot):
@@ -42,6 +42,9 @@ def movie(folder, slot):
     from math import sin, cos
     row = json.loads((folder/"info.json").read_text())
     identity.cover(dict(row, cover="cover.png"), folder)
+    if slot in LONG:
+        for index in (1,2):
+            identity.cover(dict(row,cover=f"cover{index}.png",variant=index),folder)
     voice = np.load(folder/"voice.npy", mmap_mode="r")
     cues = json.loads((folder/"cues.json").read_text())
     duration = len(voice)/RATE
@@ -215,10 +218,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/":
             return self.send({"day":today(),"jobs":jobs,"slots":len(TIMES),"errors":errors,
                               "retryable":[k for k in list(errors) if attempts.get(k,0)<2]})
-        m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[0-6])/(episode.mp4|cover.png|info.json|duration|captions.srt)",self.path)
+        m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[0-6])/(episode\.mp4|cover[12]?\.png|info\.json|duration|captions\.srt)",self.path)
         if not m or jobs.get(m[1])!="ready":
             return self.send({},404)
         path=ROOT/m[1]/m[2]
+        if not path.is_file(): return self.send({},404)
         self.send_response(200)
         self.send_header("Content-Type",{"mp4":"video/mp4","png":"image/png","json":"application/json"}.get(path.suffix[1:],"text/plain; charset=utf-8"))
         self.send_header("Content-Length",str(path.stat().st_size))

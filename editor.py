@@ -315,15 +315,18 @@ def dialogue(llm, row, seed):
         prompt = ("Сценарист мультфильма. Напиши только естественные реплики вслух на русском. "
                   "Макс говорит от первого лица, хотя бы одну реплику друга начни знаком >. Первая фраза первой части до семи слов, сразу действие или тревожная находка. В финале дай ответ и короткий вопрос о конкретном выборе зрителя. "
                   "Без имён говорящих, ремарок, рекламы, повторов и заголовка. "
-                  + ("Двенадцать реплик общим объёмом 180 слов. В каждой 15-17 слов. Обозначь одну реплику друга знаком >. " if long else ("Всего 46-54 слова, покажи одну причину и следствие. " if quick else "Всего 65-80 слов. "))
+                  + ("Двенадцать реплик общим объёмом 180 слов. В среднем 15-17 слов. Обозначь одну реплику друга знаком >. " if long else ("Всего 46-54 слова, покажи одну причину и следствие. " if quick else "Всего 65-80 слов. "))
                   + "План: " + " ".join(row["beats"]) + " Основа выпуска: " + row["source"]["analysis"] + " Предыдущие реплики: "
                   + " ".join(lines[-3:]) + " Сейчас только часть " + str(i+1) + " из "
                   + str(len(parts)) + " — " + part)
+        if i==0: prompt+=" Первая фраза — видимое событие, никаких приветствий."
+        if i==len(parts)-1: prompt+=" Последняя реплика — вопрос о выборе зрителя, предпоследняя завершает опыт."
         for retry in range(2):
             key=seed+i+retry*100
             chunk=ask_fields(llm,prompt,fields,key,1050 if long else 480)
             if any(not re.fullmatch(r">?[А-Яа-яЁё0-9 ,.!?«»…—–'-]{5,170}",s) for s in chunk):
                 continue
+            if i==0 and len(chunk[0].split())>10: continue
             if len(set(lines+chunk))!=len(lines+chunk):
                 continue
             if long and not 159<=len(" ".join(chunk).split())<=212:
@@ -514,6 +517,11 @@ def issue_history(today,initial,store=Path("editions"),posts=()):
         history=[r for d in initial+records for r in d["items"]]
         seen={(r.get("source") or {}).get("video") for r in history}
         issue=edition(target,sources,[r["title"] for r in history],LocalEditor() if ready else None,seen,existing,feedback(posts,history))
+        for row in issue["items"]:
+            if row.get("related"):
+                full=next((r for r in issue["items"] if r["id"]==row["related"]),None)
+                if full and full["title"] not in row["description"]:
+                    row["description"]+="\n\nПолная история — «"+full["title"]+"»."
         issue["inference"]=bool(ready)
         issue["complete"]=complete(issue)
         (store/(target+".json")).write_text(json.dumps(issue,ensure_ascii=False,indent=2),encoding="utf8")
