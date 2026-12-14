@@ -8,12 +8,12 @@ class CalendarTests(unittest.TestCase):
         from unittest.mock import patch
         from editor import evidence
         self.assertFalse(evidence("What if gravity disappeared?", "Subscribe now!"))
-        self.assertFalse(edition("2030-01-02",[],[])["items"])
+        self.assertTrue(all(r.get("pending") for r in edition("2030-01-02",[],[])["items"]))
         video=dict(video="bJ_F765NMD0",original="What if gravity disappeared?",
                    name="Channel",lines=["a","b","c","d"])
         feed=[dict(name="Channel",channel="id",seen=1,videos=[video])]
         with patch("editor.from_video") as writer:
-            self.assertFalse(edition("2030-01-02",feed,[],object(),{"bJ_F765NMD0"})["items"])
+            self.assertTrue(all(r.get("pending") for r in edition("2030-01-02",feed,[],object(),{"bJ_F765NMD0"})["items"]))
             writer.assert_not_called()
 
     def test_calendar(self):
@@ -85,3 +85,18 @@ class CalendarTests(unittest.TestCase):
             art.c=surf.getCanvas()
             for i in range(9):
                 art.experiment(scene,i,.5,3+i,.4)
+
+    def test_partial_day_resumes_only_drafts(self):
+        from editor import complete
+        from unittest.mock import patch
+        day="2032-03-04"
+        old={"items":[dict(id=f"{day}-{i}",title=str(i),source={"video":"abc"},script=["done"],reviewed=True) for i in range(3)]}
+        old["items"][2].pop("script")
+        old["items"][2].pop("reviewed")
+        self.assertFalse(complete(old))
+        with patch("editor.dialogue",side_effect=lambda llm,r,seed:r.update(script=["fixed"],reviewed=True)) as write:
+            new=edition(day,[],[],object(),previous=old)
+            self.assertEqual(write.call_count,1)
+            self.assertEqual(new["items"][0]["script"],["done"])
+            self.assertEqual(new["items"][2]["script"],["fixed"])
+            self.assertTrue(complete(new))

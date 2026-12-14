@@ -115,7 +115,8 @@ async function renderStatus(slot){
   const today=data?.days.find(x=>x.day===day);
   box.replaceChildren(el('p',day+' · МСК'));
   if(!today){box.append(el('p','Нет плана на текущую дату'));return;}
-  for(const [i,row] of today.items.entries()){
+  for(const row of today.items){
+    const i=Number(row.id.split('-').at(-1));
     const id=day+'-'+i, state=jobs[id], target=cloud+'/'+id+'/';
     box.append(el('p',row.title));
     if(state==='ready'){

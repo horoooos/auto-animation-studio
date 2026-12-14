@@ -285,16 +285,26 @@ def dialogue(llm, row, seed):
         prompt = ("Сценарист мультфильма. Напиши только естественные реплики вслух на русском. "
                   "Макс говорит от первого лица, реплики друга начинай знаком >. "
                   "Без имён говорящих, ремарок, рекламы, повторов и заголовка. "
-                  + ("Каждая реплика 15-17 слов. " if long else "Каждая реплика 8-11 слов. ")
+                  + ("Двенадцать реплик общим объёмом 180 слов. В каждой 15-17 слов. Обозначь одну реплику друга знаком >. " if long else "Каждая реплика 8-11 слов. ")
                   + "План: " + " ".join(row["beats"]) + " Основа выпуска: " + row["source"]["analysis"] + " Предыдущие реплики: "
                   + " ".join(lines[-3:]) + " Сейчас только часть " + str(i+1) + " из "
                   + str(len(parts)) + " — " + part)
-        chunk = ask_fields(llm,prompt,fields,seed+i,850 if long else 440)
-        if any(not re.fullmatch(r">?[А-Яа-яЁё0-9 ,.!?«»…—–'-]{5,170}",s) for s in chunk):
+        for retry in range(2):
+            key=seed+i+retry*100
+            chunk=ask_fields(llm,prompt,fields,key,1050 if long else 480)
+            if any(not re.fullmatch(r">?[А-Яа-яЁё0-9 ,.!?«»…—–'-]{5,170}",s) for s in chunk):
+                continue
+            if len(set(lines+chunk))!=len(lines+chunk):
+                continue
+            if long and not 159<=len(" ".join(chunk).split())<=212:
+                continue
+            if not review(llm,row["title"],row["beats"]+chunk,key+20):
+                continue
+            lines.extend(chunk)
+            break
+        else:
+            print("Chapter pending",row["id"],i)
             return
-        if not review(llm,row["title"],row["beats"]+chunk,seed+20+i):
-            return
-        lines.extend(chunk)
     count=len(" ".join(lines).split())
     if (950<=count<=1320 if long else 60<=count<=100) and len(set(lines))==len(lines) and any(s.startswith(">") for s in lines):
         if review(llm,row["title"],row["beats"]+lines[1:4]+lines[-3:],seed+90):
@@ -342,8 +352,14 @@ def from_video(llm, src, used, seed):
                 method="Разбор YouTube · Qwen3",keywords=[noun])
 
 
-def edition(day,sources,used,llm=None,seen=()):
-    rows=[]
+def complete(day):
+    rows=day.get("items",[])
+    return len(rows)==3 and all(r.get("reviewed") and r.get("script") and r.get("source") for r in rows)
+
+
+def edition(day,sources,used,llm=None,seen=(),previous=None):
+    rows={i:r for i,r in enumerate((previous or {}).get("items",[])) if r.get("source")}
+    attempt=(previous or {}).get("attempt",0)+1
     banned=set(seen)
     pool=[]
     for src in sources:
@@ -352,26 +368,33 @@ def edition(day,sources,used,llm=None,seen=()):
             if key not in banned and re.fullmatch(r"[a-zA-Z0-9_-]{11}",key) and len(v.get("lines",[]))>=4:
                 pool.append(v)
                 banned.add(key)
-    rng=random.Random(str(day))
+    rng=random.Random(f"{day}-{attempt}")
     rng.shuffle(pool)
+    errors=(OSError,ValueError,TypeError,AttributeError,KeyError,RuntimeError,IndexError)
     if llm:
-        for v in pool[:8]:
-            if len(rows)>=3:
-                break
-            seed=rng.randrange(2**30)
-            try:
-                row=from_video(llm,v,used,seed)
-                if not row:
-                    continue
-                i=len(rows)
-                row.update(id=f"{day}-{i}",time=("11:00","16:00","19:00")[i],
-                           format="Shorts" if i<2 else "7–10 мин")
-                used.append(row["title"])
-                rows.append(metadata(row))
-                dialogue(llm,row,seed+7)
-            except (OSError,ValueError,TypeError,AttributeError,KeyError,RuntimeError,IndexError) as err:
-                print("Skipped",v["video"],type(err).__name__)
-    return {"day":str(day),"items":rows,"sources":[dict(name=s["name"],channel=s["channel"],
+        # Keep slot identity stable even if only one usable source was found.
+        candidates=iter(pool[:8])
+        for i in (2,0,1):
+            if i not in rows:
+                for v in candidates:
+                    try:
+                        row=from_video(llm,v,used,rng.randrange(2**30))
+                        if not row:
+                            continue
+                        row.update(id=f"{day}-{i}",time=("11:00","16:00","19:00")[i],
+                                   format="Shorts" if i<2 else "7–10 мин")
+                        used.append(row["title"])
+                        rows[i]=metadata(row)
+                        break
+                    except errors as err:
+                        print("Skipped",v["video"],type(err).__name__)
+            if i in rows and not (rows[i].get("reviewed") and rows[i].get("script")):
+                try:
+                    dialogue(llm,rows[i],rng.randrange(2**30))
+                except errors as err:
+                    print("Draft pending",i,type(err).__name__)
+    slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(3)]
+    return {"day":str(day),"items":slots,"attempt":attempt,"sources":[dict(name=s["name"],channel=s["channel"],
             seen=s["seen"],eligible=len(s.get("videos",[]))) for s in sources]}
 
 
@@ -381,16 +404,14 @@ def issue_history(today,initial,store=Path("editions")):
     target=str(today+timedelta(days=1))
     existing=next((d for d in records if d["day"]==target),None)
     ready=os.getenv("EDITOR_READY")=="1"
-    if not existing or (ready and not existing.get("inference") and not existing.get("curated") and not any(r.get("source") for r in existing["items"])):
+    if not existing or (ready and not complete(existing)):
         with ThreadPoolExecutor(4) as pool:
             sources=list(pool.map(scan,SOURCES.items()))
         history=[r for d in initial+records for r in d["items"]]
         seen={(r.get("source") or {}).get("video") for r in history}
-        issue=edition(target,sources,[r["title"] for r in history],LocalEditor() if ready else None,seen)
-        issue["inference"]=bool(ready and issue["items"])
-        # Preserve the three fixed indexes consumed by the private Apps Script.
-        issue["items"].extend({"id":f"{target}-{j}","title":"","pending":True}
-                              for j in range(len(issue["items"]),3))
+        issue=edition(target,sources,[r["title"] for r in history],LocalEditor() if ready else None,seen,existing)
+        issue["inference"]=bool(ready)
+        issue["complete"]=complete(issue)
         (store/(target+".json")).write_text(json.dumps(issue,ensure_ascii=False,indent=2),encoding="utf8")
         records=[d for d in records if d["day"]!=target]+[issue]
     return (initial+records)[-8:]

@@ -32,7 +32,7 @@ jobs:
       - id: issue
         run: |
           tomorrow=$(TZ=Europe/Moscow date -d tomorrow +%F)
-          if ! grep -Eqs '"(inference|curated)": true' "editions/$tomorrow.json"; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          if ! python -c "from editor import complete; import json,sys; sys.exit(0 if complete(json.load(open(sys.argv[1]))) else 1)" "editions/$tomorrow.json" 2>/dev/null; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Load offline editor for the new Pages edition
         if: steps.issue.outputs.new == 'yes'
         continue-on-error: true

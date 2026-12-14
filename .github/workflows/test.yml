@@ -6,6 +6,7 @@ on:
       - prepare.py
       - render.py
       - editor.py
+      - test_dashboard.py
       - identity.py
       - sound.py
       - ideas.py
@@ -36,7 +37,7 @@ jobs:
       - name: Validate cloud input and encoded tracks on a fixed fixture
         run: |
           python - <<'PY'
-          import json, subprocess, sys
+          import json, subprocess, sys, resource
           from cloud import ROOT, script
           slot = ${{ matrix.slot }}
           row = json.load(open("editions/2026-12-15.json"))["items"][slot]
@@ -49,6 +50,9 @@ jobs:
           seconds=float((folder/"duration").read_text())
           assert (420<=seconds<=600 if slot==2 else 30<=seconds<=60)
           assert (folder/"captions.srt").read_text().count("-->")==len(row["script"])
+          peak=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+          print("Largest subprocess KiB",peak)
+          assert peak < 450*1024
           assert (folder/"episode.mp4").stat().st_size<47000000
           assert (folder/"cover.png").stat().st_size>10000
           assert (folder/"episode.mp4").stat().st_size>100000
