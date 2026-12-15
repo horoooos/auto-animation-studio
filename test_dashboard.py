@@ -194,3 +194,21 @@ class CalendarTests(unittest.TestCase):
         records=[dict(day="2032-04-0"+str(n),items=rows) for n in (4,5,6)]
         self.assertIsNone(next_target(today,records,4))
         self.assertEqual(next_target(today,records[:2],4),"2032-04-06")
+
+
+class PublishingTests(unittest.TestCase):
+    def test_delivery_metadata(self):
+        import json
+        from pathlib import Path
+        for day in (16,17):
+            for row in json.loads(Path(f"editions/2026-12-{day}.json").read_text(encoding="utf8"))["items"]:
+                self.assertNotRegex(row["description"].lower(),r"вдохнов|по мотивам|https?://")
+                self.assertGreater(len(row["description"]),320)
+                self.assertTrue(490<=tag_cost(row["tags"])<=500)
+                self.assertEqual(len(row["tags"]),len(set(row["tags"])))
+                self.assertTrue(row["source"]["analysis"])
+
+    def test_spoken_ru(self):
+        from sound import spoken_ru
+        self.assertEqual(spoken_ru("От Земли до Луны."),"От Земли́ до Луны́.")
+        self.assertEqual(spoken_ru("Две луны. Уровень воды."),"Две луны. Уровень воды́.")

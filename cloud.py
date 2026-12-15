@@ -52,7 +52,8 @@ def movie(folder, slot):
     if not (420 <= duration <= 600 if wide else 20 <= duration <= 60):
         raise ValueError(f"Duration {duration}")
     w,h = (960,540) if wide else (540,960)
-    fps = 12
+    fps = 18 if wide else 30
+    mouth = 0.
     surface = a.sk.Surface(w,h)
     pix = "bgra" if surface.makeImageSnapshot().colorType()==a.sk.ColorType.kBGRA_8888_ColorType else "rgba"
     exe = ff.get_ffmpeg_exe()
@@ -69,7 +70,8 @@ def movie(folder, slot):
             u=max(0,min(1,(t-start)/max(.01,end-start)))
             a.c=c=surface.getCanvas()
             samples=voice[int(t*RATE):int((t+.07)*RATE)]
-            mouth=min(1.,np.sqrt(np.mean(samples**2))*10)
+            target=min(1.,np.sqrt(np.mean(samples**2))*10)
+            mouth += (target-mouth)*(.78 if target>mouth else .47)
             if row.get("scene")=="spin" or (row.get("scene")=="city" and not wide) or row.get("scene")=="studio":
                 a.stage(row,i,t,u,line,who,mouth,wide)
                 a.subtitles(line,u,who,w,h,wide,t/duration)
@@ -136,7 +138,8 @@ def movie(folder, slot):
                 else:
                     a.prop(kind,x,y+12*sin(t),1+.12*sin(t),t)
             samples=voice[int(t*RATE):int((t+.07)*RATE)]
-            mouth=min(1.,np.sqrt(np.mean(samples**2))*10)
+            target=min(1.,np.sqrt(np.mean(samples**2))*10)
+            mouth += (target-mouth)*(.78 if target>mouth else .47)
             size=(1.03 if wide else 1.24)+.05*cos(t)
             a.hero((222 if wide else 154)+24*sin(.8*t),floor-size*181,size,t,0 if who else mouth,i%2==0,(row["shots"][i]=="street" if row.get("scene")=="city" else i%4==1))
             c.restore()
@@ -257,7 +260,7 @@ if __name__=="__main__":
             ort.InferenceSession=cpu_session
             from sound import speaker
             row=json.loads((folder/"info.json").read_text())
-            speaker(script(row,int(slot)),folder,1.11 if int(slot) in LONG else 1.04,int(phase[-1]))
+            speaker(script(row,int(slot)),folder,1.10 if int(slot) in LONG else 1.025,int(phase[-1]))
         elif phase=="assemble":
             from sound import assemble
             row=json.loads((folder/"info.json").read_text())

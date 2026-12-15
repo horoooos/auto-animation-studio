@@ -149,79 +149,32 @@ def metadata(row):
     title = row["title"]
     topic = row["topic"]
     short = row["format"] == "Shorts"
-    text = row["beats"][0]
-    question=row.get("question","Как бы ты поступил на месте Макса?")
     row["series"]=series(row)
-    row["description"] = (
-        f"{title}\n\n{text}\n\n{question}\n\n#АЧтоЕсли #Анимация "
-        + ("#Shorts" if short else "#Мультфильм")
-    )
-    pool = [
-        topic,
-        row["location"],
-        title.removeprefix("А что, если ").rstrip("?").replace(",", ""),
-        *(row.get("keywords") or TOPICS[topic][3].split(",")),
-    ]
-    pool += [
-        "а что если",
-        "что если",
-        "эксперименты Макса",
-        "Макс",
-        "анимация",
-        "мультфильм",
-        "научпоп",
-        "сюжет",
-        "история",
-        "мульт",
-        "2D",
-        "мультик",
-        "юмор",
-        "приключения",
-        "анимация на русском",
-        "фантазия",
-        "необычный мир",
-        "фантастические истории",
-        "2D анимация",
-        "мультсериал",
-        "мысленный эксперимент",
-        "история Макса",
-        "фантастический мультфильм",
-        "что было бы если",
-        "альтернативная реальность",
-        "мультфильм на русском",
-        "приключения Макса",
-        "рисованная анимация",
-        "фантастический мир",
-        "анимационная история",
-        "анимированный рассказ",
-        "фантастический сюжет",
-        "русская озвучка",
-        "мультипликация",
-        "мультфильмы",
-        "мультики",
-        "на русском",
-        "истории",
-        "фантастика на русском",
-        "герой",
-        "мир",
-        "2д",
-        "мульты",
-    ]
-    pool = (
-        ["Shorts", "шортс", "короткий мультфильм"] if short else ["история с развязкой"]
-    ) + pool
-    # Keep specific tags first, then fit the largest number of relevant tags.
-    pool = list(
-        dict.fromkeys(t.replace(",", " ").strip().lower() for t in pool if t.strip())
-    )
-    tags = pool[:9]
-    sizes = {tag_cost(tags): tags}
-    for tag in pool[9:]:
-        for size, prior in list(sizes.items()):
-            cost = size + len(tag) + 1 + 2 * (" " in tag)
-            if cost <= 500 and len(sizes.get(cost, [])) < len(prior) + 1:
-                sizes[cost] = prior + [tag]
-    tags = max(sizes.values(), key=lambda x: (len(x), tag_cost(x)))
+    beats=row["beats"]
+    intro=row.get("teaser") or (beats[1] if len(beats)>1 else "")
+    question=row.get("question") or "Что бы ты проверил первым на месте Макса?"
+    parts=[title,beats[0],intro,question,"#АЧтоЕсли #Анимация "+("#Shorts" if short else "#Мультфильм")]
+    row["description"]="\\n\\n".join(dict.fromkeys(t.strip() for t in parts if t.strip()))
+    specific=list(row.get("keywords") or [])
+    for pattern,terms in [
+        ("этаж|лифт|небоскрёб","миллиард этажей|скорость лифта|небоскрёб|высота здания|архитектура|масштаб модели|строительство башни"),
+        ("лун","Луна|лунная орбита|расстояние до Луны|Земля и Луна|астрономия|спутник Земли"),
+        ("чёрн.*дыр|прилив","масса Луны|чёрная дыра|притяжение Луны|гравитация|тяготение"),
+        ("солнц","Солнце|солнечная система|Земля и Солнце|астрономия|планета Земля"),
+        ("океан|море|остров","океан|уровень моря|география|рельеф дна|карта Земли|уровень воды|модель океана"),
+    ]:
+        if re.search(pattern,title.lower()):specific.extend(terms.split("|"))
+    pool=specific+[topic,row["location"],title.removeprefix("А что, если ").rstrip("?").replace(",", ""),
+        "а что если","Макс","эксперименты Макса","что будет если","анимация на русском",
+        "мысленный эксперимент","приключения Макса","рисованная анимация","русская озвучка",
+        "анимационный сериал","мультфильм на русском","фантастическая история","история Макса",
+        "анимация","мультсериал","мультфильм","фантастика","мультипликация","история",
+        "анимированный рассказ","необычный мир","2D","сюжет","мульт","2д анимация"]
+    if short:pool=["Shorts","шортс","короткий мультфильм"]+pool
+    tags=[]
+    for tag in dict.fromkeys(t.replace(","," ").strip().lower() for t in pool if t.strip()):
+        if len(tag)<=60 and tag_cost(tags+[tag])<=500:
+            tags.append(tag)
     row.update(tags=tags, tagCost=tag_cost(tags), cover="covers/" + row["id"] + ".png")
     return row
 

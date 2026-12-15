@@ -101,7 +101,9 @@ def cover(row, folder):
         a.c=s.getCanvas()
         a.c.scale(2,2)
         idx=min(len(row["script"])-1,[0,20,40][variant])
-        if row.get("scene")=="city" and not short:
+        if row.get("scene")=="studio" and not short:
+            a.poster(row,variant)
+        elif row.get("scene")=="city" and not short:
             a.city(["street","phone","cinema"][variant],1,1,.6,"")
             a.hero(195,241,[1.22,1.52,.87][variant],1,.8,True,False,"panic")
             title=["ГОРОД ПУСТ","КТО ЗВОНИТ?","Я ОДИН?"][variant]
@@ -110,8 +112,11 @@ def cover(row, folder):
             title=(["ЗЕМЛЯ ВСТАЛА","КУДА ЛЕТИМ?","ВОЛНА ИДЁТ"] if row.get("scene")=="spin" and not short else
                 [row["hook"],row["topic"].upper()+"?",row.get("series","Макс").upper()])[variant]
         y=715 if short else 405
-        a.box(0,y,w/2,h/2-y,0,a.N)
-        a.label(title,w/4,y+86,74,[a.A,a.B,a.W][variant],w/2-60)
+        if short:
+            a.headline(row["hook"].upper(),263,107,474)
+        elif row.get("scene")!="studio":
+            a.box(0,y,w/2,h/2-y,0,a.N)
+            a.label(title,w/4,y+86,74,[a.A,a.B,a.W][variant],w/2-60)
         path=folder/row["cover"]
         path.parent.mkdir(exist_ok=True,parents=True)
         s.makeImageSnapshot().save(str(path))

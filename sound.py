@@ -1,3 +1,4 @@
+import re
 import wave
 
 import numpy as np
@@ -11,20 +12,43 @@ def stamp(t):
     return f"00:{s // 60:02}:{s % 60:02},{ms:03}"
 
 
+def spoken_ru(line):
+    """Accent only the speech track. Keep screen text and captions intact."""
+    line = re.sub(r"\s+[—–]\s+", ", ", line.strip()).replace("…", ".")
+    line = re.sub(r"([!?.])\1+", r"\1", line)
+    for pattern, word in (
+        (r"(?<![Дд]ве )(?<![Тт]ри )(?<![Чч]етыре )Луны", "Луны́"),
+        (r"(?:от|до|вокруг|поверхности|размер|радиус|масса|центр|центра|с) Земли", "Земли́"),
+        (r"(?:уровень|уровня|капля|стакан|литр|объём|толща|слой|поверхность|много|мало|без|из|для|до|у|под слоем) воды", "воды́"),
+        (r"(?:из|до|высота|с крыши|возле|этого|нашего) дома", "до́ма"),
+        (r"(?:все|эти|соседние|новые) дома", "дома́"),
+        (r"(?:новые|все|появляются|видны|другие) острова", "острова́"),
+        (r"(?:край|берег|этого|до|от) острова", "о́строва"),
+        (r"(?:за|через|прошло) минуты", "мину́ты"),
+        (r"километров", "киломе́тров"), (r"этажей", "этаже́й"),
+        (r"миллиардный", "миллиа́рдный"), (r"симуляторе", "симуля́торе"),
+        (r"черная", "чёрная"), (r"черную", "чёрную"), (r"черной", "чёрной"),
+        (r"еще", "ещё"), (r"идет", "идёт"), (r"пойдет", "пойдёт"),
+        (r"солнце", "со́нце"), (r"солнца", "со́нца"), (r"солнцем", "со́нцем"),
+        (r"солнцу", "со́нцу"), (r"что", "што"),
+    ):
+        line = re.sub(r"\b"+pattern+r"\b", lambda m: m[0][:len(m[0])-len(m[0].split()[-1])]+word,
+                      line, flags=re.I if not pattern.endswith("Луны") else 0)
+    return line
+
+
 def speaker(lines,folder,pace,who):
     name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
     model=PiperVoice.load(f"voices/ru_RU-{name}-medium.onnx")
     for i,(person,line) in enumerate(lines):
         if person!=who:
             continue
-        chunks=[b.audio_float_array for b in model.synthesize(line,SynthesisConfig(length_scale=pace*(.96 if line.endswith("!") else 1.03 if line.endswith("?") else 1)))]
+        chunks=[b.audio_float_array for b in model.synthesize(spoken_ru(line),SynthesisConfig(length_scale=pace*(.985 if line.endswith("!") else 1.015 if line.endswith("?") else 1)))]
         x=np.concatenate(chunks)
         active=np.flatnonzero(abs(x)>.012)
         if not len(active):
             raise ValueError(f"Silent line {i}")
         x=x[max(0,active[0]-900):active[-1]+1800]
-        if who:
-            x=np.interp(np.arange(0,len(x),(1,1.09,1,.97,.93,1.06)[who]),np.arange(len(x)),x)
         np.save(folder/f"line-{i}.npy",(x*(.76/np.max(abs(x)))).astype("float32"))
         print("Speech",i+1,len(lines),flush=True)
 
@@ -33,13 +57,13 @@ def assemble(lines,folder,experiment=None,shots=()):
     import imageio_ffmpeg as ff
     import subprocess
     sizes=[len(np.load(folder/f"line-{i}.npy",mmap_mode="r")) for i in range(len(lines))]
-    gaps=[int(RATE*(.59 if i==len(lines)-2 else .38)) for i in range(len(lines))]
+    gaps=[int(RATE*(.59 if i==len(lines)-2 else .46 if lines[i][1].endswith("?") else .33 if i+1<len(lines) and lines[i][0]==lines[i+1][0] else .39)) for i in range(len(lines))]
     secs=(sum(sizes)+sum(gaps))/RATE+1.18
     long=len(lines)>=20
     # Keep speech natural. Never fill minutes with silence to pass the gate.
     compact=experiment=="compact"
     rate=secs/min(580,max(438,secs)) if long else (secs/min(27.5,max(21,secs)) if compact else max(1.,secs/58))
-    if compact and rate>1.19: rate=1.19
+    if compact: rate=min(rate,max(1.075,secs/58))
     if not .83<=rate<=1.19:
         raise ValueError(f"Speech outside timing budget: {secs:.1f}s")
     cues,subs=[],[]
@@ -67,7 +91,7 @@ def assemble(lines,folder,experiment=None,shots=()):
             voice[pos:pos+RATE]=np.frombuffer(src.readframes(RATE),"<i2")/32767.
     (folder/"speech.wav").unlink()
     audio=np.memmap(folder/"bed.tmp",mode="w+",dtype="float32",shape=voice.shape)
-    audio[:]=voice
+    audio[:]=voice*.94
     def ping(start, hz, vol, length):
         j = int(start * RATE)
         data = audio[j : j + int(length * RATE)]
@@ -92,8 +116,8 @@ def assemble(lines,folder,experiment=None,shots=()):
         notes=(147,220,294,349,330,294) if tense else (196,247,294,392,370,294)
         if i<len(cues)-2:
             for j,t in enumerate(np.arange(start,end,.29 if tense else .4)):
-                ping(t,notes[(i+j)%6],.018,.55)
-                if j%4==0:ping(t,notes[0]/2,.027,1.15)
+                ping(t,notes[(i+j)%6],.011,.55)
+                if j%4==0:ping(t,notes[0]/2,.017,1.15)
         if shot in ("wind","wave","ice"):
             noise(start,end-start,.022,64)
         if shot in ("street","bus"):
