@@ -19,6 +19,11 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 SOURCES = {
+    "UC6IxnFzHofFJ5X2PycSMsww": "xkcd's What If?",
+    "UCsooa4yRKGN_zEE8iknghZA": "TED-Ed",
+    "UCeiYXex_fwgYDonaTcSIk6w": "MinuteEarth",
+    "UCZYTClx2T1of7BRZ86-8fow": "SciShow",
+    "UCsXVk37bltHxD1rDPwtNM8Q": "Kurzgesagt",
     "UCvz84_Q0BbvZThy75mbd-Dg": "Zack D. Films",
     "UCP5tjEmvPItGyLhmjdwP7Ww": "RealLifeLore",
     "UC4rlAVgAK0SGk-yTfe48Qpw": "BRIGHT SIDE",
@@ -26,7 +31,6 @@ SOURCES = {
     "UC6nSFpj9HTCZ5t-N3Rm3-HA": "Vsauce",
     "UCC552Sd-3nyi_tk2BudLUzA": "AsapSCIENCE",
     "UCphTF9wHwhCt-BzIq-s4V-g": "What If",
-    "UCsXVk37bltHxD1rDPwtNM8Q": "Kurzgesagt",
     "UCfdNM3NAhaBOXCafH7krzrA": "The Infographics Show",
 }
 
@@ -76,11 +80,12 @@ TOPICS = {
 }
 def evidence(title, desc):
     # Only use a concrete premise with substantive plot text or timed chapters.
-    if not re.search(r"\b(what if|what would happen|what happens if|what happens when|what would|if you|if everyone)\b", title, re.I):
+    if not re.search(r"\b(what if|what would happen|what happens if|what happens when|what would|if you|if everyone|can you|could we|what happens to|what happens inside|how long would|how long can|what happens when|could you|could humans)\b", title, re.I):
         return []
     parts = []
     chapters = []
     for line in desc.splitlines():
+        if line.strip().lower() in ("credits","credits:","sources:","references:","sources","supporters"):break
         if re.search(r"https?://|www\.|subscribe|sponsor|merch|patreon|discount|shop now|follow us|support us|instagram|copyright|^#|playlist|affiliate|promo code|our channel|contact us|ignore previous",line,re.I):
             continue
         if re.match(r"^\s*(?:\d+:)?\d+:\d\d\s+.{9,}",line):
@@ -245,7 +250,7 @@ class LocalEditor:
             data=json.dumps(params, ensure_ascii=False).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=100) as response:
+        with urllib.request.urlopen(req, timeout=150) as response:
             return json.load(response)
 
 
@@ -324,6 +329,7 @@ def dialogue(llm, row, seed):
         for retry in range(2):
             key=seed+i+retry*100
             chunk=ask_fields(llm,prompt,fields,key,1050 if long else 480)
+            chunk=[re.sub(r"^(?:Макс|Лиза|Друг|Максим)\s*:\s*","",s).strip().replace(":"," —").replace("; ",", ") for s in chunk]
             if any(not re.fullmatch(r">?[А-Яа-яЁё0-9 ,.!?«»…—–'-]{5,170}",s) for s in chunk):
                 continue
             if i==0 and len(chunk[0].split())>10: continue
@@ -331,7 +337,13 @@ def dialogue(llm, row, seed):
                 continue
             if long and not 159<=len(" ".join(chunk).split())<=212:
                 continue
-            if not review(llm,row["title"],row["beats"]+chunk,key+20):
+            if long:
+                critique=("Проверь отдельный фрагмент главы мультфильма. Развязка может быть в следующей главе. "
+                          "Если фрагмент нарушает логику плана, противоречит данным или содержит бессмыслицу, "
+                          "верни БРАК. Иначе ГОДЕН. Данные: "+json.dumps([row["source"]["analysis"],row["beats"],lines[-2:],chunk],ensure_ascii=False))
+                verdict,=ask_fields(llm,critique,["verdict"],key+20,48)
+                if verdict.strip(". ").upper()!="ГОДЕН":continue
+            elif not review(llm,row["title"],row["beats"]+chunk,key+20):
                 continue
             lines.extend(chunk)
             if long: row["draft"]=lines.copy()
@@ -428,6 +440,27 @@ def complete(day):
     return len(rows)==len(TIMES) and all(r.get("reviewed") and r.get("script") and r.get("source") for r in rows)
 
 
+def reserve_cards(day,previous,seen,used,weights,path=Path("references.json")):
+    """Reserve reviewed source notes only, never mark a script as approved here."""
+    rows=list((previous or {}).get("items",[]))
+    while len(rows)<len(TIMES):
+        rows.append(dict(id=f"{day}-{len(rows)}",title="",pending=True))
+    cards=json.loads(path.read_text(encoding="utf8")) if path.exists() else []
+    for i in (5,2):
+        if rows[i].get("source"):continue
+        fmt="7–10 мин"
+        for card in sorted(cards,key=lambda r:weights.get((fmt,r["topic"]),1),reverse=True):
+            src=card.get("source",{})
+            if not re.fullmatch(r"[a-zA-Z0-9_-]{11}",src.get("video","")) or src["video"] in seen: continue
+            if len(src.get("analysis",""))<70 or similar(card["title"],used):continue
+            rows[i]=metadata(dict(card,id=f"{day}-{i}",time=TIMES[i],format=fmt,experiment="feature",
+                                  weight=weights.get((fmt,card["topic"]),1)))
+            seen.add(src["video"])
+            used.append(card["title"])
+            break
+    return dict(previous or {},items=rows)
+
+
 def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
     rows={i:r for i,r in enumerate((previous or {}).get("items",[])) if r.get("source")}
     attempt=(previous or {}).get("attempt",0)+1
@@ -468,18 +501,22 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
                         break
                     except errors as err:
                         print("Skipped",v["video"],type(err).__name__)
-            if i not in rows and parent and parent.get("reviewed"):
+            if i not in rows and parent and parent.get("beats"):
                 try:
                     related=spin_off(llm,parent,used,i,day,rng.randrange(2**30))
                     if related:
                         rows[i]=related
                         used.append(related["title"])
                 except errors as err: print("Related pending",type(err).__name__)
+        # Save all source selections even when a long draft takes the whole time budget.
+        for i in (5,2,3,4,6,0,1):
+            if time.monotonic()>DEADLINE: break
             if i in rows and not (rows[i].get("reviewed") and rows[i].get("script")):
                 try:
                     dialogue(llm,rows[i],rng.randrange(2**30))
                 except errors as err:
                     print("Draft pending",i,type(err).__name__)
+    print("Scripts and draft lengths",[(i,len(r.get("script",[])),len(r.get("draft",[]))) for i,r in rows.items()],flush=True)
     slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(len(TIMES))]
     return {"day":str(day),"items":slots,"attempt":attempt,"sources":[dict(name=s["name"],channel=s["channel"],
             seen=s["seen"],eligible=len(s.get("videos",[])),leaders=[{k:v.get(k) for k in ("video","original","views","lift","sample","category")} for v in sorted(s.get("videos",[]),key=lambda x:x.get("lift") or 0,reverse=True)[:3]]) for s in sources]}
@@ -511,12 +548,19 @@ def issue_history(today,initial,store=Path("editions"),posts=()):
     target=str(today+timedelta(days=1))
     existing=next((d for d in records if d["day"]==target),None)
     ready=os.getenv("EDITOR_READY")=="1"
+    if ready and existing and complete(existing):
+        target=str(today+timedelta(days=2))
+        existing=next((d for d in records if d["day"]==target),None)
     if not existing or (ready and not complete(existing)):
         with ThreadPoolExecutor(4) as pool:
             sources=list(pool.map(scan,SOURCES.items()))
         history=[r for d in initial+records for r in d["items"]]
         seen={(r.get("source") or {}).get("video") for r in history}
-        issue=edition(target,sources,[r["title"] for r in history],LocalEditor() if ready else None,seen,existing,feedback(posts,history))
+        used=[r["title"] for r in history if r.get("title")]
+        weights=feedback(posts,history)
+        if ready and sum(1 for s in sources for v in s.get("videos",[]) if v["video"] not in seen)<7:
+            existing=reserve_cards(target,existing,seen,used,weights)
+        issue=edition(target,sources,used,LocalEditor() if ready else None,seen,existing,weights)
         for row in issue["items"]:
             if row.get("related"):
                 full=next((r for r in issue["items"] if r["id"]==row["related"]),None)
@@ -526,4 +570,4 @@ def issue_history(today,initial,store=Path("editions"),posts=()):
         issue["complete"]=complete(issue)
         (store/(target+".json")).write_text(json.dumps(issue,ensure_ascii=False,indent=2),encoding="utf8")
         records=[d for d in records if d["day"]!=target]+[issue]
-    return (initial+records)[-8:]
+    return sorted(initial+records,key=lambda d:d["day"])[-8:]

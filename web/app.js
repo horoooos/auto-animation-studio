@@ -90,10 +90,10 @@ async function status(){
  $('count').textContent=today?today.items.filter(r=>r.reviewed&&r.script).length+' из 7 готовы к сборке':'Нет плана';
  $('day').replaceChildren();
  for(const entry of [...d.days].reverse()){
-   const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • сегодня':entry.day>d.today?' • завтра':''));
+   const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • сегодня':entry.day>d.today?(Date.parse(entry.day)-Date.parse(d.today)>86400000?' • через два дня':' • завтра'):''));
    opt.value=entry.day;$('day').append(opt);
  }
- $('day').value=d.days.some(x=>x.day===keep)?keep:([...d.days].reverse().find(x=>x.items.length)||d.days.at(-1)).day;
+ $('day').value=d.days.some(x=>x.day===keep)?keep:(d.days.find(x=>x.day>d.today&&x.items.length)||[...d.days].reverse().find(x=>x.items.length)||d.days.at(-1)).day;
  plan();
  growth(d);
  $('total').textContent=d.feedOK?d.posts.length+' видео':'Нет связи';

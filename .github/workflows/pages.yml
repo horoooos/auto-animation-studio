@@ -31,8 +31,10 @@ jobs:
           python -m pip install skia-python==144.1
       - id: issue
         run: |
-          tomorrow=$(TZ=Europe/Moscow date -d tomorrow +%F)
-          if ! python -c "from editor import complete; import json,sys; sys.exit(0 if complete(json.load(open(sys.argv[1]))) else 1)" "editions/$tomorrow.json" 2>/dev/null; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          for advance in 1 2; do
+            tomorrow=$(TZ=Europe/Moscow date -d "+$advance day" +%F)
+          if ! python -c "from editor import complete; import json,sys; sys.exit(0 if complete(json.load(open(sys.argv[1]))) else 1)" "editions/$tomorrow.json" 2>/dev/null; then echo "new=yes" >> "$GITHUB_OUTPUT"; break; fi
+          done
       - name: Load offline editor for the new Pages edition
         if: steps.issue.outputs.new == 'yes'
         continue-on-error: true
@@ -49,7 +51,7 @@ jobs:
         run: |
           python3 -m unittest test_dashboard
           if [ -f model.gguf ]; then
-            LD_LIBRARY_PATH=build/bin build/bin/llama-server -m model.gguf --host 127.0.0.1 --port 8895 -c 3072 -t 4 --parallel 1 > llama.log 2>&1 &
+            LD_LIBRARY_PATH=build/bin build/bin/llama-server -m model.gguf --host 127.0.0.1 --port 8895 -c 4096 -t 4 --parallel 1 > llama.log 2>&1 &
             pid=$!
             trap 'kill "$pid" || true' EXIT
             for i in {1..45}; do

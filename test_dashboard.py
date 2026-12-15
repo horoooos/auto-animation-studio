@@ -149,3 +149,14 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(got[0]["hours"],25)
             self.assertEqual(observations([dict(record,views=200)],start+timedelta(hours=29),path),got)
             self.assertEqual(observations([],start+timedelta(days=29),path),[])
+
+    def test_vetted_reserve(self):
+        from editor import reserve_cards
+        seen=set()
+        used=[]
+        a=reserve_cards("2032-04-04",None,seen,used,{})
+        self.assertEqual(len(seen),2)
+        b=reserve_cards("2032-04-05",None,seen,used,{})
+        self.assertEqual(len(seen),4)
+        self.assertEqual(a,reserve_cards("2032-04-04",a,seen,used,{}))
+        self.assertFalse(any(row.get("reviewed") for row in b["items"]))
