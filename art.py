@@ -781,7 +781,9 @@ def stage(row,i,t,u,caption,who,mouth,wide):
         for a,b,r in stars[:80]: dot((a*2-t*4*r)%w,b%h,r,W)
         box(x-233,y-158,466,318,34,"324a77")
         box(x-225,y-150,450,302,29,"15264c")
-        if shot=="globe":
+        if shot in ("shadow","night","light","orbit","duck","drain","boat","dry","ridge"):
+            demonstration(shot,x,y,u,t,i)
+        elif shot=="globe":
             dot(x,y,128,B)
             dot(x,y,123,"2968ad")
             for k in range(7):
@@ -860,3 +862,97 @@ def stage(row,i,t,u,caption,who,mouth,wide):
     if who:guest(w-112,h-138,mouth,who,t)
     c.restore()
     if not wide:label(row["hook"],265,49,32,A,462)
+
+
+def demonstration(shot,x,y,u,t,i):
+    c.save()
+    c.translate(x,y)
+    c.clipRect(sk.Rect.MakeXYWH(-218,-144,436,288))
+    if shot in ("shadow","night"):
+        day=shot=="shadow"
+        box(-220,-150,440,300,0,"80cfea" if day else "232651")
+        box(-220,-18,440,170,0,"ffe2ac" if day else "896985")
+        if day:
+            dot(-134,-84,38,A)
+            for k in range(12):
+                r=t*.35+pi*k/6
+                line(-134+46*cos(r),-84+46*sin(r),-134+55*cos(r),-84+55*sin(r),4,W)
+        line(147,-70,147,135,9,N)
+        box(120,-105,54,49,11,N)
+        if not day:
+            poly("ffd68e",(125,-75),(164,-75),(205,143),(-190,143))
+        box(128,-97,38,33,8,"526388" if day else W)
+        d=1 if day else -1
+        for sign in (-1,1):
+            line(d*59,61,d*(59+sign*(19+8*sin(6*t))),2,17,"423859")
+        dot(d*59,64,28,"423859")
+        box(d*59-22,74,44,74,20,"423859")
+        dot(d*70,56,4,W)
+    elif shot in ("light","orbit"):
+        for sx,sy,r in stars[:50]:dot(sx-270,sy%286-143,r,W)
+        if shot=="light":
+            dot(-183,0,45,A)
+            dot(177,0,34,B)
+            dot(177,0,27,"2862bb")
+            line(-139,0,142,0,2,"485679")
+            for j in range(9):
+                q=-137+280*((u+j/9)%1)
+                if q>=-137+280*u-1:dot(q,0,5,"fff8a0")
+            label("150 МЛН КМ",0,-72,23,W)
+            label("≈ 8 МИН 20 С",0,91,29,A)
+        else:
+            dot(-76,0,36,A)
+            p=paint("7580a9")
+            p.setStyle(sk.Paint.kStroke_Style)
+            p.setStrokeWidth(3)
+            c.drawCircle(-76,0,116,p)
+            line(40,0,40,130,3,B)
+            q=min(0,(u-.57)*3)
+            dot(-76+116*cos(q),116*sin(q)+max(0,u-.57)*285,15,B)
+            poly(B,(30,121),(50,121),(40,142))
+    else:
+        box(-220,-145,440,300,0,"799cc7")
+        dot(149,-100,24,"ffdb93")
+        height=-25+u*115
+        if shot in ("boat","dry"):
+            height=135 if shot=="dry" else (-12+92*u if i>22 else -10+sin(2*t)*4)
+            box(-220,95,440,70,0,"77b17a")
+            box(-220,height,440,160-height,0,"2667a1")
+            box(-210,-12,65,112,3,"825450")
+            line(-210,-11,-145,-11,6,"ee4649")
+            for j in range(9):line(-145,j*12,-134,j*12,2,W)
+            c.save()
+            c.translate(25,min(90,height))
+            c.rotate(5 if shot=="dry" else sin(2*t)*2)
+            poly(N,(-102,-32),(119,-32),(79,8),(-70,8))
+            box(-71,-72,130,40,6,W)
+            box(-52,-94,65,22,4,A)
+            for j in range(5):dot(-56+j*24,-51,7,N)
+            c.restore()
+        elif shot=="drain":
+            box(-220,-54,440,210,0,"17629c")
+            poly("353060",(-220,-22),(-37,105),(37,105),(220,-22),(220,160),(-220,160))
+            dot(0,104,32,B)
+            dot(0,104,25,N)
+            for k in range(56):
+                q=(t*.8+k*.037)%1
+                dot((1-q)*192*sin(k*77+q*5),-50+150*q,3,W)
+            label("20 М",0,-77,28,N)
+        elif shot=="duck":
+            height=-41+147*u
+            left=min(28,height)
+            box(-218,left,220,150-left,0,"137cb6")
+            box(0,height,218,150-height,0,"137cb6")
+            box(-19,28,38,125,6,N)
+            v=left-12+sin(4*t)*3
+            box(-149,v-9,88,36,17,A)
+            dot(-79,v-20,21,A)
+            dot(-73,v-23,4,N)
+            poly("fc6129",(-60,v-21),(-39,v-15),(-60,v-11))
+            line(-205,left, -22,left,2,W)
+            line(22,height,212,height,2,W)
+        else:
+            box(-218,height,436,150-height,0,"23689f")
+            poly("71554b",(-220,-52),(-94,33),(-47,-23),(35,91),(79,16),(101,58),(154,-37),(222,99),(222,150),(-220,150))
+            line(-220,height,220,height,4,B)
+    c.restore()

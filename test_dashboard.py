@@ -124,6 +124,17 @@ class CalendarTests(unittest.TestCase):
         with self.assertRaises(ValueError):script(day["items"][5],6)
         with self.assertRaises(ValueError):script(dict(day["items"][6],reviewed=False),6)
 
+    def test_next_edition(self):
+        import json
+        from pathlib import Path
+        from cloud import script
+        from editor import complete,tag_cost
+        d=json.loads(Path("editions/2026-12-16.json").read_text(encoding="utf8"))
+        self.assertTrue(complete(d))
+        for i,r in enumerate(d["items"]):
+            self.assertEqual(len(script(r,i)),len(r["shots"]))
+            self.assertEqual(r["tagCost"],tag_cost(r["tags"]))
+
     def test_public_measurements(self):
         from datetime import UTC,datetime,timedelta
         from pathlib import Path

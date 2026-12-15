@@ -45,8 +45,8 @@ jobs:
           import json, subprocess, sys, resource
           from cloud import ROOT, script
           slot = ${{ matrix.slot }}
-          row = json.load(open("editions/2026-12-15.json"))["items"][slot]
-          assert {w for w,s in script(row,slot)} == ({0,2} if slot in (3,5,6) else {0,1})
+          row = json.load(open("editions/2026-12-16.json"))["items"][slot]
+          assert {w for w,s in script(row,slot)} == {0,2}
           folder = ROOT/"fixture"
           folder.mkdir(parents=True, exist_ok=True)
           (folder/"info.json").write_text(json.dumps(row))
