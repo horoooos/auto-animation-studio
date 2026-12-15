@@ -129,7 +129,7 @@ class CalendarTests(unittest.TestCase):
         from pathlib import Path
         from cloud import script
         from editor import complete,tag_cost
-        d=json.loads(Path("editions/2026-12-16.json").read_text(encoding="utf8"))
+        d=json.loads(Path("editions/2026-12-17.json").read_text(encoding="utf8"))
         self.assertTrue(complete(d))
         for i,r in enumerate(d["items"]):
             self.assertEqual(len(script(r,i)),len(r["shots"]))
@@ -160,3 +160,37 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(len(seen),4)
         self.assertEqual(a,reserve_cards("2032-04-04",a,seen,used,{}))
         self.assertFalse(any(row.get("reviewed") for row in b["items"]))
+
+    def test_science_panels(self):
+        import art
+        surface=art.sk.Surface(540,960)
+        art.c=surface.getCanvas()
+        for word,shot in [("небоскрёб","tower"),("прилив","tide"),("Луна","moon"),("шар","ball")]:
+            self.assertEqual(art.shot_for(word,"Земля"),shot)
+            art.demonstration(shot,230,200,.5,2,3)
+
+    def test_companions(self):
+        from editor import reserve_cards,companion,PARENT,similar
+        from cloud import script
+        used=[]
+        day="2032-04-04"
+        issue=reserve_cards(day,None,set(),used,{})
+        for i,j in PARENT.items():
+            parent=issue["items"][j]
+            r=companion(day,i,parent,used)
+            self.assertTrue(script(r,i))
+            self.assertEqual(r["source"],parent["source"])
+            self.assertFalse(similar(r["title"],used))
+            used.append(r["title"])
+            self.assertEqual(r["related"],parent["id"])
+
+    def test_calendar_recovery(self):
+        from datetime import date
+        from editor import next_target
+        today=date(2032,4,4)
+        self.assertEqual(next_target(today,[],4),"2032-04-04")
+        self.assertEqual(next_target(today,[],11),"2032-04-05")
+        rows=[dict(reviewed=True,script=["ok"],source={"video":"abc"})]*7
+        records=[dict(day="2032-04-0"+str(n),items=rows) for n in (4,5,6)]
+        self.assertIsNone(next_target(today,records,4))
+        self.assertEqual(next_target(today,records[:2],4),"2032-04-06")

@@ -332,10 +332,13 @@ def dialogue(llm, row, seed):
             chunk=[re.sub(r"^(?:Макс|Лиза|Друг|Максим)\s*:\s*","",s).strip().replace(":"," —").replace("; ",", ") for s in chunk]
             if any(not re.fullmatch(r">?[А-Яа-яЁё0-9 ,.!?«»…—–'-]{5,170}",s) for s in chunk):
                 continue
-            if i==0 and len(chunk[0].split())>10: continue
+            if i==0 and len(chunk[0].split())>10:
+                print("Hook too long",row["id"],flush=True)
+                continue
             if len(set(lines+chunk))!=len(lines+chunk):
                 continue
             if long and not 159<=len(" ".join(chunk).split())<=212:
+                print("Chapter length",row["id"],i,len(" ".join(chunk).split()),flush=True)
                 continue
             if long:
                 critique=("Проверь отдельный фрагмент главы мультфильма. Развязка может быть в следующей главе. "
@@ -353,7 +356,8 @@ def dialogue(llm, row, seed):
             return
     count=len(" ".join(lines).split())
     if (950<=count<=1320 if long else (42<=count<=59 if quick else 60<=count<=95)) and len(set(lines))==len(lines) and any(s.startswith(">") for s in lines):
-        if review(llm,row["title"],row["beats"]+lines[:3]+lines[-3:],seed+90):
+        sample=lines if not long else lines[:3]+lines[11:-3:6]+lines[-3:]
+        if review(llm,row["title"],[row["source"]["analysis"]]+row["beats"]+sample,seed+90):
             from art import shot_for
             row.update(script=lines,reviewed=True,scene="studio",shots=[shot_for(s,row["topic"]) for s in lines],
                        guest={"технологии":3,"Земля":2,"космос":5,"время":4}.get(row["topic"],1))
@@ -461,6 +465,22 @@ def reserve_cards(day,previous,seen,used,weights,path=Path("references.json")):
     return dict(previous or {},items=rows)
 
 
+def companion(day,i,parent,used,path=Path("companion.json")):
+    """Independent reviewed shorts for a verified feature, keyed by its actual source."""
+    if not path.exists() or not parent or i not in PARENT:return
+    src=parent.get("source",{})
+    for short in json.loads(path.read_text(encoding="utf8")):
+        if short["video"]!=src.get("video") or similar(short["title"],used):continue
+        count=len(" ".join(short["script"]).split())
+        if not (42<=count<=95 and len(short["shots"])==len(short["script"]) and src.get("analysis")):continue
+        row=dict(short,id=f"{day}-{i}",time=TIMES[i],format="Shorts",topic=parent["topic"],
+                 location=parent["location"],scene="studio",guest=2,source=src,related=parent["id"],
+                 method="Проверенный опыт по выпуску YouTube",reviewed=True,
+                 experiment="compact" if count<60 else "standard")
+        row.pop("video")
+        return metadata(row)
+
+
 def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
     rows={i:r for i,r in enumerate((previous or {}).get("items",[])) if r.get("source")}
     attempt=(previous or {}).get("attempt",0)+1
@@ -485,6 +505,11 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
             if time.monotonic()>DEADLINE: break
             fmt="7–10 мин" if i in LONG else "Shorts"
             parent=rows.get(PARENT.get(i))
+            if parent and (i not in rows or (not rows[i].get("script") and rows[i].get("related")==parent["id"])):
+                selected=companion(day,i,parent,used)
+                if selected:
+                    rows[i]=selected
+                    used.append(selected["title"])
             candidates=sorted((v for v in pool if v["video"] not in tried),key=lambda v:score(v,fmt),reverse=True)[:3]
             if i not in rows:
                 for v in candidates:
@@ -540,6 +565,16 @@ def spin_off(llm,parent,used,i,day,seed):
                          experiment="compact" if (int(str(day)[-2:])+i)%2 else "standard"))
 
 
+def next_target(today,records,hour):
+    dates={d["day"]:d for d in records}
+    # Repair the current morning first. Do not spend the whole day on a single rejected draft.
+    for offset in ((0,1,2) if hour<9 else (1,2)):
+        key=str(today+timedelta(days=offset))
+        if not complete(dates.get(key,{})):
+            return key
+    return None
+
+
 def issue_history(today,initial,store=Path("editions"),posts=()):
     global DEADLINE
     DEADLINE=time.monotonic()+1050
@@ -548,8 +583,9 @@ def issue_history(today,initial,store=Path("editions"),posts=()):
     target=str(today+timedelta(days=1))
     existing=next((d for d in records if d["day"]==target),None)
     ready=os.getenv("EDITOR_READY")=="1"
-    if ready and existing and complete(existing):
-        target=str(today+timedelta(days=2))
+    if ready:
+        target=next_target(today,records,datetime.now(timezone(timedelta(hours=3))).hour)
+        if not target:return sorted(initial+records,key=lambda d:d["day"])[-8:]
         existing=next((d for d in records if d["day"]==target),None)
     if not existing or (ready and not complete(existing)):
         with ThreadPoolExecutor(4) as pool:

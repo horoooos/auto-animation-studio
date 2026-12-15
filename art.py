@@ -732,7 +732,9 @@ def subtitles(line_text,u,who,w,h,wide,progress):
 
 def shot_for(line_text,topic):
     import re
-    for pattern,shot in [('телефон|звон|сообщен','phone'),('волна|моря|вода|океан|плыв','wave'),
+    for pattern,shot in [('этаж|башн|небоскр|высотк|лифт','tower'),('чёрн.{1,4} дыр|черн.{1,4} дыр|лун|затмени','moon'),
+                         ('прилив|отлив|уровень моря','tide'),('солнечн|солнц|луч света','light'),
+                         ('шар|мяч','ball'),('орбит|траектори','orbit'),('корабл|судно','boat'),('телефон|звон|сообщен','phone'),('волна|моря|вода|океан|плыв','wave'),
                          ('ветер|воздух|пыль','wind'),('снег|лёд|льд|холод','ice'),
                          ('машин|автобус|тормоз','bus'),('радио|эфир','radio'),('улиц|площад','street'),
                          ('чай|стакан','tea'),('планет|экватор|земл|орбит','globe')]:
@@ -781,7 +783,7 @@ def stage(row,i,t,u,caption,who,mouth,wide):
         for a,b,r in stars[:80]: dot((a*2-t*4*r)%w,b%h,r,W)
         box(x-233,y-158,466,318,34,"324a77")
         box(x-225,y-150,450,302,29,"15264c")
-        if shot in ("shadow","night","light","orbit","duck","drain","boat","dry","ridge"):
+        if shot in ("shadow","night","light","orbit","duck","drain","boat","dry","ridge","moon","tower","tide","ball"):
             demonstration(shot,x,y,u,t,i)
         elif shot=="globe":
             dot(x,y,128,B)
@@ -868,7 +870,48 @@ def demonstration(shot,x,y,u,t,i):
     c.save()
     c.translate(x,y)
     c.clipRect(sk.Rect.MakeXYWH(-218,-144,436,288))
-    if shot in ("shadow","night"):
+    if shot in ("moon","tide","tower","ball"):
+        for sx,sy,r in stars[:50]:dot(sx-270,sy%286-143,r,W)
+        if shot=="moon":
+            for j in range(2):
+                dx=j*210-104
+                dot(dx,0,85,"294263")
+                if not j:
+                    dot(dx,0,58,"c2cde1")
+                    for cx,cy,r in [(17,-21,14),(-25,7,17),(12,32,8)]:dot(dx+cx,cy,r,"919abd")
+                else:
+                    for m in range(5):
+                        q=2*t+m*pi*.4
+                        dot(dx+21*cos(q),11*sin(q),4,A)
+                    dot(dx,0,10,N)
+                label("ЛУНА" if j==0 else "ТА ЖЕ МАССА",dx,118,20,W,189)
+            label("МАСШТАБ УСЛОВНЫЙ",0,-114,15,B)
+        elif shot=="tower":
+            box(-220,113,440,40,0,"337c93")
+            for m in range(11):
+                y0=113-23*(m+1)+80*(1-u)
+                if y0>96:continue
+                box(-57,y0,114,22,2,"556e9b")
+                for q in range(4):box(-47+25*q,y0+4,18,14,2,A if (q+m)%4 else W)
+            box(69,92-191*u,46,43,9,B)
+            label("↑",92,121-191*u,26,N)
+            for n in range(12):line(-103,110-21*n,-94,110-21*n,3,W)
+        elif shot=="ball":
+            box(-220,-72,440,220,0,"207393")
+            for j in range(50):dot(j*59%435-216,139-(t*48+j*123)%203,2,"a0e9fb")
+            for j in range(2):
+                by=-67+min(u*195,4 if j==0 else 192)
+                bx=181*j-94
+                dot(bx,by,35,"ce4c63" if j else A)
+                for dx,dy in [(0,-9),(13,-5),(2,6)]:dot(bx+dx,by+dy,4,N)
+        else:
+            dot(-105,-80,35,"d6dff0")
+            for m in range(28):
+                level=20+17*cos(t*1.6)+7*sin(m*.62+t*2)
+                box(-218+16*m,level,17,150,4,"287aac")
+            box(99,-40,26,176,3,"efb881")
+            for m in range(10):line(101,-32+16*m,116,-32+16*m,3,N)
+    elif shot in ("shadow","night"):
         day=shot=="shadow"
         box(-220,-150,440,300,0,"80cfea" if day else "232651")
         box(-220,-18,440,170,0,"ffe2ac" if day else "896985")

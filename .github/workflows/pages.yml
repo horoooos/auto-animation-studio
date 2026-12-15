@@ -31,10 +31,15 @@ jobs:
           python -m pip install skia-python==144.1
       - id: issue
         run: |
-          for advance in 1 2; do
-            tomorrow=$(TZ=Europe/Moscow date -d "+$advance day" +%F)
-          if ! python -c "from editor import complete; import json,sys; sys.exit(0 if complete(json.load(open(sys.argv[1]))) else 1)" "editions/$tomorrow.json" 2>/dev/null; then echo "new=yes" >> "$GITHUB_OUTPUT"; break; fi
-          done
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, pathlib
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from editor import next_target
+          now=datetime.now(ZoneInfo("Europe/Moscow"))
+          records=[json.loads(p.read_text()) for p in pathlib.Path("editions").glob("????-??-??.json")]
+          if next_target(now.date(),records,now.hour):print("new=yes")
+          PY
       - name: Load offline editor for the new Pages edition
         if: steps.issue.outputs.new == 'yes'
         continue-on-error: true
@@ -69,6 +74,7 @@ jobs:
           git add -- editions/*.json
           if ! git diff --cached --quiet; then
             git commit -m "Save tomorrow's studio planner edition"
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
       - uses: actions/configure-pages@v5
