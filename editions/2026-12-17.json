@@ -1,0 +1,300 @@
+{
+  "day": "2026-12-17",
+  "items": [
+    {
+      "id": "2026-12-17-0",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-17-1",
+      "title": "",
+      "pending": true
+    },
+    {
+      "source": {
+        "video": "Z_xJ40QXu7Q",
+        "original": "What if you built a billion-story building?",
+        "name": "xkcd's What If?",
+        "basis": "Выпуск YouTube и авторский разбор https://what-if.xkcd.com/94/",
+        "analysis": "Автор начинает с прочности нижних этажей. Дальше сравнивает размеры с высотой полёта спутников и расстоянием до Луны. Миллиард этажей по три метра даёт три миллиона километров. Строительство условное."
+      },
+      "title": "А что, если в доме будет миллиард этажей?",
+      "hook": "ЛИФТ ДО ЛУНЫ?",
+      "topic": "технологии",
+      "location": "выставка макетов",
+      "beats": [
+        "Макс получает заказ на макет дома с миллиардом этажей и рисует обычную высотку.",
+        "Он вычисляет высоту при трёх метрах на этаж и отмечает расстояние до Луны на том же масштабе.",
+        "Макет выходит далеко за лунную орбиту. В действительности обычное основание не выдержало бы даже малой части такой конструкции."
+      ],
+      "method": "Архив разборов YouTube · редакция",
+      "id": "2026-12-17-2",
+      "time": "19:00",
+      "format": "7–10 мин",
+      "experiment": "feature",
+      "weight": 1,
+      "series": "Эксперименты Макса",
+      "description": "А что, если в доме будет миллиард этажей?\n\nМакс получает заказ на макет дома с миллиардом этажей и рисует обычную высотку.\n\nКак бы ты поступил на месте Макса?\n\n#АЧтоЕсли #Анимация #Мультфильм",
+      "tags": [
+        "история с развязкой",
+        "технологии",
+        "выставка макетов",
+        "в доме будет миллиард этажей",
+        "будущее технологий",
+        "роботы",
+        "гаджеты",
+        "техника",
+        "а что если",
+        "что если",
+        "эксперименты макса",
+        "макс",
+        "анимация",
+        "мультфильм",
+        "научпоп",
+        "сюжет",
+        "история",
+        "мульт",
+        "2d",
+        "мультик",
+        "юмор",
+        "приключения",
+        "анимация на русском",
+        "фантазия",
+        "необычный мир",
+        "2d анимация",
+        "мультсериал",
+        "история макса",
+        "что было бы если",
+        "приключения макса",
+        "рисованная анимация",
+        "фантастический мир",
+        "мультипликация",
+        "мультфильмы",
+        "мультики",
+        "на русском",
+        "истории",
+        "герой",
+        "мир",
+        "2д",
+        "мульты"
+      ],
+      "tagCost": 500,
+      "cover": "covers/2026-12-17-2.png"
+    },
+    {
+      "id": "2026-12-17-3",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-17-4",
+      "title": "",
+      "pending": true
+    },
+    {
+      "source": {
+        "video": "UQgw50GQu1A",
+        "original": "What if the moon turned into a black hole?",
+        "name": "xkcd's What If?",
+        "basis": "Выпуск YouTube и авторский разбор https://what-if.xkcd.com/129/",
+        "analysis": "Обсуждается замена Луны объектом ровно той же массы. Горизонт чёрной дыры был бы крошечным. При прежней орбите притяжение вдали почти не изменится, а привычная лунная тень при солнечном затмении исчезнет."
+      },
+      "title": "А что, если Луна превратится в чёрную дыру той же массы?",
+      "hook": "ГДЕ ЛУНА?",
+      "topic": "космос",
+      "location": "обсерватория",
+      "beats": [
+        "Макс замечает, что на снимке не видно Луны, и ждёт исчезновения прилива.",
+        "Лиза сравнивает два макета одинаковой массы на том же расстоянии и проверяет высоту воды.",
+        "Прилив сохраняется, хотя видимый диск исчезает. Издалека тяготение зависит от массы и расстояния."
+      ],
+      "method": "Архив разборов YouTube · редакция",
+      "id": "2026-12-17-5",
+      "time": "12:30",
+      "format": "7–10 мин",
+      "experiment": "feature",
+      "weight": 1,
+      "series": "Макс в космосе",
+      "description": "А что, если Луна превратится в чёрную дыру той же массы?\n\nМакс замечает, что на снимке не видно Луны, и ждёт исчезновения прилива.\n\nКак бы ты поступил на месте Макса?\n\n#АЧтоЕсли #Анимация #Мультфильм",
+      "tags": [
+        "история с развязкой",
+        "космос",
+        "обсерватория",
+        "луна превратится в чёрную дыру той же массы",
+        "планеты",
+        "космическое путешествие",
+        "космическая станция",
+        "астрономия",
+        "а что если",
+        "что если",
+        "эксперименты макса",
+        "макс",
+        "анимация",
+        "мультфильм",
+        "научпоп",
+        "сюжет",
+        "история",
+        "мульт",
+        "2d",
+        "мультик",
+        "юмор",
+        "приключения",
+        "анимация на русском",
+        "фантазия",
+        "необычный мир",
+        "2d анимация",
+        "мультсериал",
+        "история макса",
+        "что было бы если",
+        "приключения макса",
+        "рисованная анимация",
+        "мультипликация",
+        "мультфильмы",
+        "мультики",
+        "на русском",
+        "истории",
+        "герой",
+        "мир",
+        "2д"
+      ],
+      "tagCost": 500,
+      "cover": "covers/2026-12-17-5.png"
+    },
+    {
+      "id": "2026-12-17-6",
+      "title": "",
+      "pending": true
+    }
+  ],
+  "attempt": 1,
+  "sources": [
+    {
+      "name": "xkcd's What If?",
+      "channel": "UC6IxnFzHofFJ5X2PycSMsww",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "TED-Ed",
+      "channel": "UCsooa4yRKGN_zEE8iknghZA",
+      "seen": 15,
+      "eligible": 4,
+      "leaders": [
+        {
+          "video": "1IVlILdETAw",
+          "original": "What happens if you accidentally eat moldy food? - Josephine Wee",
+          "views": 5868691,
+          "lift": 13.53,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "8RPK5KwYhgA",
+          "original": "What if you didn’t brush your teeth for a year? - Justin Merritt",
+          "views": 1417762,
+          "lift": 1.46,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "8EtdC9Bjubk",
+          "original": "Can you solve the Billy Bonka riddle? - Edwin F. Meyer",
+          "views": 1216604,
+          "lift": 1.4,
+          "sample": 15,
+          "category": "watch"
+        }
+      ]
+    },
+    {
+      "name": "MinuteEarth",
+      "channel": "UCeiYXex_fwgYDonaTcSIk6w",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "SciShow",
+      "channel": "UCZYTClx2T1of7BRZ86-8fow",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Kurzgesagt",
+      "channel": "UCsXVk37bltHxD1rDPwtNM8Q",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Zack D. Films",
+      "channel": "UCvz84_Q0BbvZThy75mbd-Dg",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "RealLifeLore",
+      "channel": "UCP5tjEmvPItGyLhmjdwP7Ww",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "BRIGHT SIDE",
+      "channel": "UC4rlAVgAK0SGk-yTfe48Qpw",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "It's AumSum Time",
+      "channel": "UCobgOt3poNKlml3Y5TnVU8Q",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Vsauce",
+      "channel": "UC6nSFpj9HTCZ5t-N3Rm3-HA",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "AsapSCIENCE",
+      "channel": "UCC552Sd-3nyi_tk2BudLUzA",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "What If",
+      "channel": "UCphTF9wHwhCt-BzIq-s4V-g",
+      "seen": 15,
+      "eligible": 1,
+      "leaders": [
+        {
+          "video": "V7fHiojztXY",
+          "original": "What If Earth Became the Most Powerful Civilization in the Universe?",
+          "views": 80052,
+          "lift": 0.66,
+          "sample": 4,
+          "category": "watch"
+        }
+      ]
+    },
+    {
+      "name": "The Infographics Show",
+      "channel": "UCfdNM3NAhaBOXCafH7krzrA",
+      "seen": 15,
+      "eligible": 0,
+      "leaders": []
+    }
+  ],
+  "inference": true,
+  "complete": false
+}
