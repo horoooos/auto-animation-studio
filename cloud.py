@@ -32,6 +32,15 @@ def script(row, slot):
     return [(other if s.startswith(">") else 0,s.lstrip(">")) for s in lines]
 
 
+UPLOAD_LIMIT = 47_000_000
+AUDIO_KBPS = 96
+
+
+def video_budget(seconds):
+    # Allow two seconds of VBV burst, plus 2 MB for MP4 tables and rate drift.
+    return min(5500, int(((UPLOAD_LIMIT-2_000_000)*8/1000 - AUDIO_KBPS*seconds)/(seconds+2)))
+
+
 def movie(folder, slot):
     import numpy as np
     import imageio_ffmpeg as ff
@@ -54,11 +63,21 @@ def movie(folder, slot):
     w,h = (960,540) if wide else (540,960)
     fps = 18 if wide else 30
     mouth = 0.
-    surface = a.sk.Surface(w,h)
-    pix = "bgra" if surface.makeImageSnapshot().colorType()==a.sk.ColorType.kBGRA_8888_ColorType else "rgba"
+    # Keep layout in design units. Skia rasterizes paths and glyphs at full resolution.
+    width,height=2*w,2*h
+    frame=bytearray(width*height*4)
+    info=a.sk.ImageInfo.MakeN32Premul(width,height)
+    surface=a.sk.Surface.MakeRasterDirect(info,frame,width*4)
+    surface.getCanvas().scale(2,2)
+    pix = "bgra" if info.colorType()==a.sk.ColorType.kBGRA_8888_ColorType else "rgba"
     exe = ff.get_ffmpeg_exe()
     output = str(folder/"episode.mp4")
-    cmd = [exe,"-loglevel","error","-y","-f","rawvideo","-pix_fmt",pix,"-s",f"{w}x{h}","-r",str(fps),"-i","-","-i",str(folder/"mix.wav"),"-c:v","libx264","-threads","1","-preset","veryfast","-crf","23","-maxrate","465k" if wide else "1500k","-bufsize","930k" if wide else "3000k","-pix_fmt","yuv420p","-c:a","aac","-b:a","96k","-movflags","+faststart",output]
+    kbps=video_budget(duration)
+    cmd = [exe,"-loglevel","error","-y","-filter_threads","1","-threads","1",
+           "-f","rawvideo","-pix_fmt",pix,"-s",f"{width}x{height}","-r",str(fps),"-i","-",
+           "-i",str(folder/"mix.wav"),"-c:v","libx264","-threads","1","-preset","veryfast",
+           "-crf","20","-maxrate",f"{kbps}k","-bufsize",f"{2*kbps}k","-pix_fmt","yuv420p",
+           "-c:a","aac","-b:a",f"{AUDIO_KBPS}k","-movflags","+faststart",output]
     title = row["title"].lower()
     i = 0
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as p:
@@ -75,13 +94,13 @@ def movie(folder, slot):
             if row.get("scene")=="spin" or (row.get("scene")=="city" and not wide) or row.get("scene")=="studio":
                 a.stage(row,i,t,u,line,who,mouth,wide)
                 a.subtitles(line,u,who,w,h,wide,t/duration)
-                p.stdin.write(surface.makeImageSnapshot().tobytes())
+                p.stdin.write(frame)
                 continue
             if row.get("scene") in ("basket","jump") and not wide:
                 sample=voice[int(t*RATE):int((t+.07)*RATE)]
                 a.experiment(row["scene"],i,u,t,0 if who else min(1.,np.sqrt(np.mean(sample**2))*10))
                 a.subtitles(line,u,who,w,h,wide,t/duration)
-                p.stdin.write(surface.makeImageSnapshot().tobytes())
+                p.stdin.write(frame)
                 continue
             c.clear(a.col("161c43" if "снег" not in title else "365688"))
             for x,y,r in a.stars[:70]:
@@ -151,12 +170,18 @@ def movie(folder, slot):
             j=(min(len(words)-1,int(u*len(words)))//group)*group
             a.label(" ".join(words[j:j+group]),w/2,floor+81,39,a.B if who else a.W,w-44)
             a.box(0,h-11,w*t/duration,11,0,a.B)
-            p.stdin.write(surface.makeImageSnapshot().tobytes())
+            p.stdin.write(frame)
     if p.returncode:
         raise RuntimeError("Encoder failed")
     subprocess.run([exe,"-v","error","-xerror","-threads","1","-i",output,"-map","0:v","-map","0:a","-f","null","-"],check=True)
     size=(folder/"episode.mp4").stat().st_size
-    if size>47_000_000:
+    probe=subprocess.run([exe,"-hide_banner","-i",output,"-map","0:v:0","-c","copy",
+                          "-frames:v","1","-f","null","-"],capture_output=True,text=True,check=True)
+    stream=next((l for l in probe.stderr.splitlines() if "Video: h264" in l),"")
+    if f"{width}x{height}" not in stream or f"{fps} fps" not in stream:
+        raise ValueError(f"Unexpected video stream: {stream}")
+    print("Validated stream",stream.strip(),flush=True)
+    if size>=UPLOAD_LIMIT:
         raise ValueError(f"Upload size exceeded: {size}")
     print("Validated duration and size",duration,size,flush=True)
     (folder/"duration").write_text(str(round(duration,2)))

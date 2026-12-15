@@ -212,3 +212,10 @@ class PublishingTests(unittest.TestCase):
         from sound import spoken_ru
         self.assertEqual(spoken_ru("От Земли до Луны."),"От Земли́ до Луны́.")
         self.assertEqual(spoken_ru("Две луны. Уровень воды."),"Две луны. Уровень воды́.")
+
+    def test_full_hd_budget(self):
+        from cloud import video_budget, AUDIO_KBPS, UPLOAD_LIMIT
+        for seconds in (*range(20,61), *range(420,601)):
+            rate=video_budget(seconds)
+            self.assertGreaterEqual(rate,500)
+            self.assertLessEqual(((seconds+2)*rate+seconds*AUDIO_KBPS)*125,UPLOAD_LIMIT-2_000_000)
