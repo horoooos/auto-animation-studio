@@ -95,40 +95,15 @@ def cover(row, folder):
 
     short = row["format"] == "Shorts"
     w, h = (1080, 1920) if short else (1920, 1080)
-    if row.get("scene") in ("city","spin","studio") and row.get("script"):
+    if row.get("scene") in ("city","spin","studio","basket","jump") or (short and row.get("id","")[:10] in ("2026-12-13","2026-12-14")):
         variant=row.get("variant",0)
         s=sk.Surface(w,h)
         a.c=s.getCanvas()
         a.c.scale(2,2)
-        idx=min(len(row["script"])-1,[0,20,40][variant])
-        if row.get("scene")=="studio" and not short:
-            a.poster(row,variant)
-        elif row.get("scene")=="city" and not short:
-            a.city(["street","phone","cinema"][variant],1,1,.6,"")
-            a.hero(195,241,[1.22,1.52,.87][variant],1,.8,True,False,"panic")
-            title=["ГОРОД ПУСТ","КТО ЗВОНИТ?","Я ОДИН?"][variant]
-        else:
-            a.stage(row,idx,1.3,.51,row["script"][idx],0,.7,not short)
-            title=(["ЗЕМЛЯ ВСТАЛА","КУДА ЛЕТИМ?","ВОЛНА ИДЁТ"] if row.get("scene")=="spin" and not short else
-                [row["hook"],row["topic"].upper()+"?",row.get("series","Макс").upper()])[variant]
-        y=715 if short else 405
         if short:
-            a.headline(row["hook"].upper(),263,107,474)
-        elif row.get("scene")!="studio":
-            a.box(0,y,w/2,h/2-y,0,a.N)
-            a.label(title,w/4,y+86,74,[a.A,a.B,a.W][variant],w/2-60)
-        path=folder/row["cover"]
-        path.parent.mkdir(exist_ok=True,parents=True)
-        s.makeImageSnapshot().save(str(path))
-        return
-    if row.get("scene") in ("basket","jump"):
-        s=sk.Surface(w,h)
-        a.c=s.getCanvas()
-        a.c.scale(2,2)
-        a.experiment(row["scene"],4,.55,1.3,.55,True)
-        a.box(0,746,540,214,0,a.N)
-        a.label(row["hook"],270,833,52,a.A,498)
-        a.label("А ЧТО, ЕСЛИ…",270,891,22,a.B)
+            portrait_cover(row)
+        else:
+            a.poster(row,variant)
         path=folder/row["cover"]
         path.parent.mkdir(exist_ok=True,parents=True)
         s.makeImageSnapshot().save(str(path))
@@ -195,3 +170,57 @@ def cover(row, folder):
     path = folder / row["cover"]
     path.parent.mkdir(exist_ok=True, parents=True)
     s.makeImageSnapshot().save(str(path))
+
+
+def portrait_cover(row):
+    title=row['title'].lower()
+    shot=(row.get('shots') or [''])[0]
+    a.backdrop(540,960,0,shot in ('ridge','duck','boat','tide'))
+    a.poly("e04936",(0,605),(540,370),(540,960),(0,960))
+    for j in range(13):
+        for k in range(6):
+            a.dot(540-17*k,478+j*42+10*(k%2),6,"ff8361")
+    a.c.save()
+    a.c.translate(270,271)
+    a.c.scale(1.31,1.31)
+    if row.get("scene")=="basket":
+        a.dot(-41,0,107,a.N)
+        a.dot(-41,0,100,"ff8928")
+        for d in (-1,1):
+            a.line(-41+94*d,-17*d,-41-94*d,17*d,7,a.N)
+            a.line(-41-17*d,-94*d,-41+17*d,94*d,7,a.N)
+        a.line(105,65,105,-75,12,a.B)
+        a.poly(a.B,(78,-64),(132,-64),(105,-104))
+    elif row.get("scene")=="jump":
+        a.subject("globe",0,0,.4,1,1,"")
+        for d in (-1,1):
+            for j in range(3):a.line(d*130,-30+j*25,d*177,-53+j*46,7,a.A)
+    elif "чих" in title:
+        planet(45,-25,93)
+        a.dot(-96,49,66,a.N)
+        a.dot(-96,49,58,"2aa7e9")
+        a.dot(-112,37,29,"65e4aa")
+        a.headline("?",-89,77,52,79)
+    elif "горы" in title:
+        for x,y in [(-83,-59),(82,-135)]:
+            a.poly("61a2cb",(x-122,106),(x,y),(x+122,106))
+            a.poly(a.W,(x-37,y+(106-y)*.31),(x,y),(x+37,y+(106-y)*.31))
+        a.headline("ЭЙ!",-105,-77,137,47)
+    elif "снег" in title:
+        a.prop("letter",-26,0,1.1,1)
+        for k in range(14):a.dot((k*69)%375-189,(k*85)%220-105,5,a.W)
+        a.headline("↑",136,6,104,121)
+    elif "потеряли" in title:
+        a.dot(0,0,116,"bcc5ef")
+        for x,y,r in [(36,48,30),(-55,-26,36),(29,-66,23)]:a.dot(x,y,r,"8a9bc8")
+        a.line(-97,60,62,-41,24,a.N)
+        a.line(-97,60,62,-41,14,a.A)
+        a.line(-62,45,-49,66,14,a.A)
+        a.dot(69,-49,40,a.N)
+        a.dot(69,-49,32,a.A)
+        a.dot(69,-49,17,a.N)
+    else:
+        a.subject(shot,0,0,.45,1.3,1,title)
+    a.c.restore()
+    a.hero(224,738,2.14,1.18,.88,True,False,"panic")
+    a.headline(row["hook"].upper(),264,843,478,61)

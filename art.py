@@ -1099,6 +1099,8 @@ def poster(row,variant):
     shots=row.get("shots") or [shot_for(s,row["topic"]) for s in row["script"]]
     options=list(dict.fromkeys(shots))
     shot=options[variant%len(options)]
+    if row.get("scene")=="city":shot="phone"
+    if row.get("scene")=="spin":shot=["bus","globe","wave"][variant]
     sea=shot in ("duck","drain","ridge","boat","dry","tide")
     backdrop(960,540,0,sea)
     poly("cb3940" if sea else "df5332",(0,0),(454,0),(286,540),(0,540))
@@ -1108,7 +1110,8 @@ def poster(row,variant):
     c.save()
     c.translate(659,220)
     c.scale(1.34,1.34)
-    subject(shot,0,0,.54,1.3,shots.index(shot),row["title"])
+    subject(shot,0,0,.54,1.3,shots.index(shot) if shot in shots else 0,row["title"])
+    if shot=="phone":label("ПАПА",0,-72,29,W,124)
     c.restore()
     hero(203,365,2.1,1.12,.93,True,False,("panic","think","surprise")[variant])
     headline(row["hook"].upper(),480,493,863,91)

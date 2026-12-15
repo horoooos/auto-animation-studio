@@ -2,7 +2,6 @@ import re
 import wave
 
 import numpy as np
-from piper_tts import PiperVoice, SynthesisConfig
 
 RATE = 22050
 
@@ -38,6 +37,7 @@ def spoken_ru(line):
 
 
 def speaker(lines,folder,pace,who):
+    from piper_tts import PiperVoice, SynthesisConfig
     name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
     model=PiperVoice.load(f"voices/ru_RU-{name}-medium.onnx")
     for i,(person,line) in enumerate(lines):
