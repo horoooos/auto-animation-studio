@@ -245,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=="/":
             return self.send({"day":today(),"jobs":jobs,"slots":len(TIMES),"errors":errors,
+                              "output":{"shorts":"1080x1920","long":"1920x1080","maxBytes":UPLOAD_LIMIT},
                               "retryable":[k for k in list(errors) if attempts.get(k,0)<2]})
         m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[0-6])/(episode\.mp4|cover[12]?\.png|info\.json|duration|captions\.srt)",self.path)
         if not m or jobs.get(m[1])!="ready":
@@ -269,7 +270,9 @@ if __name__=="__main__":
         if phase=="voice":
             roles=sorted({w for w,_ in script(json.loads((folder/"info.json").read_text()),int(slot))})
             for step in [f"voice{w}" for w in roles]+["assemble"]:
-                subprocess.run([sys.executable,__file__,step,key,slot],check=True)
+                # Release large temporary ONNX tensors between lines on glibc.
+                env=dict(os.environ,MALLOC_MMAP_THRESHOLD_="65536",MALLOC_TRIM_THRESHOLD_="65536")
+                subprocess.run([sys.executable,__file__,step,key,slot],check=True,env=env)
         elif re.fullmatch("voice[0-5]",phase):
             import numpy as np
             # Limit ONNX to one worker on a fractional CPU container.

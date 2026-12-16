@@ -36,6 +36,19 @@ def spoken_ru(line):
     return line
 
 
+def phrases(text):
+    """Bound synthesis memory while keeping each subtitle cue intact."""
+    while len(text)>78:
+        cuts=[m.end() for m in re.finditer(r"[.!?…,;:]\s+",text[:79]) if m.end()>=24]
+        if not cuts:
+            break
+        cut=cuts[-1]
+        yield text[:cut].strip()
+        text=text[cut:].lstrip()
+    if text:
+        yield text
+
+
 def speaker(lines,folder,pace,who):
     from piper_tts import PiperVoice, SynthesisConfig
     name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
@@ -43,7 +56,9 @@ def speaker(lines,folder,pace,who):
     for i,(person,line) in enumerate(lines):
         if person!=who:
             continue
-        chunks=[b.audio_float_array for b in model.synthesize(spoken_ru(line),SynthesisConfig(length_scale=pace*(.985 if line.endswith("!") else 1.015 if line.endswith("?") else 1)))]
+        config=SynthesisConfig(length_scale=pace*(.985 if line.endswith("!") else 1.015 if line.endswith("?") else 1))
+        chunks=[b.audio_float_array for phrase in phrases(spoken_ru(line))
+                for b in model.synthesize(phrase,config)]
         x=np.concatenate(chunks)
         active=np.flatnonzero(abs(x)>.012)
         if not len(active):
