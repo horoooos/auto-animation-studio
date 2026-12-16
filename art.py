@@ -972,6 +972,12 @@ def demonstration(shot,x,y,u,t,i):
 
 
 def subject(shot,x,y,u,t,i,caption):
+    if shot in SPECIAL:
+        c.save()
+        c.translate(x,y)
+        closeup(shot,i,u,t)
+        c.restore()
+        return
     if shot in ("shadow","night","light","orbit","duck","drain","boat","dry","ridge","moon","tower","tide","ball"):
         demonstration(shot,x,y,u,t,i)
     elif shot=="globe":
@@ -1074,10 +1080,12 @@ def vertical(row,shot,i,t,u,caption,who,mouth):
     if i%3==0: focus*=.42
     z=1.36+.14*(1-focus)+.03*sin(t)
     c.save()
-    c.translate(270+9*sin(t*.9),298-50*focus)
+    c.translate(270+9*sin(t*.9),260-25*focus if shot in SPECIAL else 298-50*focus)
     c.scale(z,z)
     subject(shot,0,0,ease,t,i,caption)
     c.restore()
+    if shot in SPECIAL:
+        focus*=.32
     scale=1.53+.83*focus
     x=166+63*focus+10*sin(t*1.8)
     y=635-85*focus
@@ -1090,7 +1098,8 @@ def vertical(row,shot,i,t,u,caption,who,mouth):
         guest(0,0,mouth,who,t)
         c.restore()
     else:
-        hero(x,y,scale,t,mouth,True,False,mood)
+        motion="float" if shot=="rise" else "turn" if shot=="mask" and i==2 else "stand"
+        hero(x,y,scale,t,mouth,i%3!=1,False,mood,motion)
     if t<1.1:
         headline(row["hook"].upper(),264,107+7*sin(min(1,t*3)*pi),481,58)
 
@@ -1098,7 +1107,7 @@ def vertical(row,shot,i,t,u,caption,who,mouth):
 def poster(row,variant):
     shots=row.get("shots") or [shot_for(s,row["topic"]) for s in row["script"]]
     options=list(dict.fromkeys(shots))
-    shot=options[variant%len(options)]
+    shot=row.get("coverShot") or options[variant%len(options)]
     if row.get("scene")=="city":shot="phone"
     if row.get("scene")=="spin":shot=["bus","globe","wave"][variant]
     sea=shot in ("duck","drain","ridge","boat","dry","tide")
@@ -1111,7 +1120,120 @@ def poster(row,variant):
     c.translate(659,220)
     c.scale(1.34,1.34)
     subject(shot,0,0,.54,1.3,shots.index(shot) if shot in shots else 0,row["title"])
-    if shot=="phone":label("ПАПА",0,-72,29,W,124)
+    if row.get("scene")=="city" and shot=="phone":label("ПАПА",0,-72,29,W,124)
     c.restore()
-    hero(203,365,2.1,1.12,.93,True,False,("panic","think","surprise")[variant])
+    hero(203,[365,339,382][variant],[2.1,1.94,2.21][variant],1.12,.93,True,False,("panic","think","surprise")[variant])
     headline(row["hook"].upper(),480,493,863,91)
+
+
+SPECIAL={"rope","keys","rise","mask","fridge"}
+
+
+def closeup(shot,i,u,t):
+    # Local 340 x 240 stage, shared by the animation and its cover.
+    def ring(x,y,r,width,color):
+        p=paint(color)
+        p.setStyle(sk.Paint.kStroke_Style)
+        p.setStrokeWidth(width)
+        c.drawCircle(x,y,r,p)
+
+    def arrow(x,y,d,color):
+        line(x,y,x+d,y,5,color)
+        k=1 if d>0 else -1
+        poly(color,(x+d,y),(x+d-13*k,y-9),(x+d-13*k,y+9))
+
+    if shot=="rope":
+        gap=24*min(1,max(0,(i+u-3)*1.6))
+        if i==0:gap=17
+        dot(-32,0,85,N)
+        dot(-32,0,80,"328afb" if i<5 else W)
+        c.save()
+        c.clipRect(sk.Rect.MakeXYWH(-111,-78,158,156))
+        c.translate(-32,0)
+        c.rotate(9*t)
+        for x,y,r in [(-27,-27,34),(-15,14,17),(25,32,28),(45,-19,18)]:
+            dot(x,y,r,"4bda9c" if i<5 else N)
+        c.restore()
+        ring(-32,0,83+gap,5,A)
+        for k in (-1,1):
+            poly(A,(93+k*12,-17),(93+k*27,-41),(93+k*30,-8))
+        dot(93,-4,30,A)
+        for k in (-1,1):dot(91+k*10,-6,4,N)
+        line(87,6,93,9,3,N)
+        line(99,6,93,9,3,N)
+        headline("≈ 16 СМ" if i>=5 else "+1 М",99,67,111,28)
+    elif shot=="fridge":
+        box(-86,-110,150,224,16,N)
+        box(-80,-104,138,210,12,"beeafa")
+        box(-68,-88,110,175,8,"2962a2")
+        for y in (-40,23,70):line(-62,y,36,y,6,W)
+        for j in range(3):
+            box(-55+29*j,-74,19,30,4,("ff7242",B,A)[j])
+        box(-30,-20,26,38,7,W)
+        box(-30,-23,26,8,2,"fa4442")
+        opened=.87 if i==0 else .5-.5*cos(pi*min(1,(i+u)/2))
+        width=132*cos(opened*2.15)
+        box(-77+min(0,width),-101,max(4,abs(width)),204,6,"e6f8ff")
+        for j in range(4):
+            arrow(-42+12*sin(4*t+j),-64+42*j,-78,"82faff")
+            if i>=3 or i==0:arrow(63,-51+35*j,46+14*sin(4*t+j),"ff7b37")
+        box(127,-89,22,146,11,W)
+        dot(138,59,20,W)
+        dot(138,59,14,"fa442d")
+        level=20+92*min(1,(i+u)/5)
+        box(133,50-level,10,level+9,4,"fa442d")
+    elif shot=="mask":
+        line(-151,84,151,84,6,"87664e")
+        for x in (-123,123):
+            dot(x,84,13,A)
+            line(x,84,x,-12,6,A)
+        q=sin(t*2.25)
+        turn=min(1,max(0,i+u-3)) if i<5 else max(0,1-u) if i==5 else 0
+        if turn>.85:
+            for d,color in [(0,N),(-6,W)]:
+                for a,b in zip([(63,-98),(11,-64),(-3,-25),(-59,12),(5,26),(21,69)],[(11,-64),(-3,-25),(-59,12),(5,26),(21,69),(65,80)]):
+                    line(a[0]+d,a[1],b[0]+d,b[1],14,color)
+            arrow(91,5,-102,A)
+        else:
+            c.save()
+            c.scale(1-.8*turn,1)
+            box(-82,-103,164,188,69,N)
+            box(-76,-97,152,176,65,"ebb3a0")
+            box(-75,-96,138,163,62,W)
+            for d in (-1,1):
+                dot(33*d+q*10,-27,18,N)
+                dot(33*d+q*10+4,-32,5,B)
+            poly("db8d72",(-10,7),(28*q,19),(10,-24))
+            line(-25+q*14,39,22+q*14,39,6,N)
+            c.restore()
+        dot(117*q,109,9,B)
+    elif shot=="keys":
+        box(-139,-111,278,160,14,N)
+        box(-130,-102,260,141,10,"295177")
+        box(-54,-81,108,49,6,W)
+        box(54,-68,9,23,3,W)
+        box(-48,-75,94,37,4,N)
+        box(-46,-73,86-9*min(8,i+u),33,2,"ff5c46")
+        label("0,01 ВТ" if i>=3 else "10 ВТ",0,15,30,W)
+        poly("111535",(-138,44),(138,44),(166,122),(-166,122))
+        for k in range(24):
+            x=-129+k%8*33
+            y=50+22*(k//8)
+            down=5*max(0,sin(15*t+k*2))
+            box(x,y,27,19,3,"4a5984")
+            box(x,y+down,27,13,3,B if down>4 else W)
+        if i>=7:
+            line(-118,102,105,47,17,A)
+            poly(W,(101,39),(134,38),(108,56))
+    else:
+        level=min(1,(i+u)/5)
+        for j in range(4):
+            y=31-83*j+166*level
+            if abs(y)>143:continue
+            box(-12,y-37,157,79,4,"557293")
+            box(8,y-28,86,55,5,"15254b")
+            label(str(j+1),52,y+13,35,A)
+            line(109,y-20,131,y-20,5,B)
+        line(-21,-128,-21,128,6,W)
+        hero(-80,31,.46,t,0,True,False,"panic","float")
+        headline(str(round(20*level))+" С",-92,-78,108,29)

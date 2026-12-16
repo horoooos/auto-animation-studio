@@ -174,7 +174,10 @@ def cover(row, folder):
 
 def portrait_cover(row):
     title=row['title'].lower()
-    shot=(row.get('shots') or [''])[0]
+    shot=row.get("coverShot") or (row.get('shots') or [''])[0]
+    if "слив шириной" in title:shot="drain"
+    if "затмени" in title:shot="moon"
+    if "выше орбиты" in title:shot="tower"
     a.backdrop(540,960,0,shot in ('ridge','duck','boat','tide'))
     a.poly("e04936",(0,605),(540,370),(540,960),(0,960))
     for j in range(13):
@@ -220,7 +223,7 @@ def portrait_cover(row):
         a.dot(69,-49,32,a.A)
         a.dot(69,-49,17,a.N)
     else:
-        a.subject(shot,0,0,.45,1.3,1,title)
+        a.subject(shot,0,0,.55,1.3,0 if shot in a.SPECIAL else 1,title)
     a.c.restore()
     a.hero(224,738,2.14,1.18,.88,True,False,"panic")
     a.headline(row["hook"].upper(),264,843,478,61)

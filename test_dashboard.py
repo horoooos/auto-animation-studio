@@ -219,3 +219,26 @@ class PublishingTests(unittest.TestCase):
             rate=video_budget(seconds)
             self.assertGreaterEqual(rate,500)
             self.assertLessEqual(((seconds+2)*rate+seconds*AUDIO_KBPS)*125,UPLOAD_LIMIT-2_000_000)
+
+    def test_distinct_short_stories(self):
+        import json
+        from pathlib import Path
+        from editor import LONG
+        rows=json.loads(Path("editions/2026-12-17.json").read_text(encoding="utf8"))["items"]
+        shorts=[r for i,r in enumerate(rows) if i not in LONG]
+        self.assertEqual(len({r["source"]["video"] for r in shorts}),5)
+        self.assertEqual(len({r["shots"][0] for r in shorts}),5)
+        for r in rows:
+            self.assertNotIn("\\n",r["description"])
+            self.assertIn("\n\n",r["description"])
+
+    def test_ranked_short_evidence(self):
+        from editor import scan
+        from unittest.mock import patch
+        from io import BytesIO
+        entries="".join(f'<entry><videoId>{i:011}</videoId><title>{t}</title><link href="https://www.youtube.com/shorts/{i:011}"/><statistics views="{v}"/></entry>' for i,(t,v) in enumerate([("Random",10),("Unknown",20),("Other",100000),("Hollow Mask Illusion",900000)]))
+        with patch("editor.urllib.request.urlopen",return_value=BytesIO(f'<feed><channelId>abc</channelId>{entries}</feed>'.encode())):
+            data=scan(("abc","Example"))
+        self.assertEqual(len(data["trends"]),2)
+        self.assertEqual(len(data["videos"]),1)
+        self.assertEqual(data["videos"][0]["visual"],"mask")

@@ -56,9 +56,18 @@ def speaker(lines,folder,pace,who):
     for i,(person,line) in enumerate(lines):
         if person!=who:
             continue
-        config=SynthesisConfig(length_scale=pace*(.985 if line.endswith("!") else 1.015 if line.endswith("?") else 1))
-        chunks=[b.audio_float_array for phrase in phrases(spoken_ru(line))
-                for b in model.synthesize(phrase,config)]
+        chunks=[]
+        # Pace the reply, reveal and short questions separately. Keep the speaker's natural pitch.
+        for phrase in phrases(spoken_ru(line)):
+            excited=phrase.endswith("!")
+            speed=.96 if excited else 1.035 if phrase.endswith("?") else 1.
+            if len(phrase.split())<5:speed*=1.025
+            config=SynthesisConfig(length_scale=pace*speed,noise_scale=.68 if excited else .61,
+                                   noise_w_scale=.72 if who==2 else .77)
+            for audio in model.synthesize(phrase,config):
+                if chunks:
+                    chunks.append(np.zeros(int(.095*RATE),dtype="float32"))
+                chunks.append(audio.audio_float_array)
         x=np.concatenate(chunks)
         active=np.flatnonzero(abs(x)>.012)
         if not len(active):
@@ -72,12 +81,16 @@ def assemble(lines,folder,experiment=None,shots=()):
     import imageio_ffmpeg as ff
     import subprocess
     sizes=[len(np.load(folder/f"line-{i}.npy",mmap_mode="r")) for i in range(len(lines))]
-    gaps=[int(RATE*(.59 if i==len(lines)-2 else .46 if lines[i][1].endswith("?") else .33 if i+1<len(lines) and lines[i][0]==lines[i+1][0] else .39)) for i in range(len(lines))]
+    gaps=[]
+    for i,(who,text) in enumerate(lines):
+        reply=i+1<len(lines) and lines[i+1][0]!=who
+        gap=.48 if i==len(lines)-2 else .34 if text.endswith("?") else .21 if reply else .27
+        gaps.append(round(gap*RATE))
     secs=(sum(sizes)+sum(gaps))/RATE+1.18
     long=len(lines)>=20
     # Keep speech natural. Never fill minutes with silence to pass the gate.
     compact=experiment=="compact"
-    rate=secs/min(580,max(438,secs)) if long else (secs/min(27.5,max(21,secs)) if compact else max(1.,secs/58))
+    rate=secs/min(580,max(438,secs)) if long else (secs/min(27.5,max(21,secs)) if compact else secs/min(58,max(21,secs)))
     if compact: rate=min(rate,max(1.075,secs/58))
     if not .83<=rate<=1.19:
         raise ValueError(f"Speech outside timing budget: {secs:.1f}s")
@@ -98,7 +111,7 @@ def assemble(lines,folder,experiment=None,shots=()):
         out.writeframes(bytes(2*RATE))
     (folder/"captions.srt").write_text("".join(subs),encoding="utf8")
     subprocess.run([ff.get_ffmpeg_exe(),"-loglevel","error","-y","-i",str(folder/"dry.wav"),
-                    "-filter_threads","1","-af",f"atempo={rate:.7f}",str(folder/"speech.wav")],check=True)
+                    "-filter_threads","1","-af",f"highpass=f=70,acompressor=threshold=0.16:ratio=2:attack=15:release=110:makeup=1.28,atempo={rate:.7f}",str(folder/"speech.wav")],check=True)
     (folder/"dry.wav").unlink()
     with wave.open(str(folder/"speech.wav"),"rb") as src:
         voice=np.lib.format.open_memmap(folder/"voice.npy",mode="w+",dtype="float32",shape=(src.getnframes(),))
@@ -138,6 +151,9 @@ def assemble(lines,folder,experiment=None,shots=()):
         if shot in ("street","bus"):
             for j in range(10):ping(start+j*.12,129-6*j,.024,.41)
             noise(start,1.35,.03,32)
+        if shot=="keys" and i<6:
+            for at in np.arange(start,end,.135):noise(at,.039,.037,3)
+        if shot=="rise" and i in (0,3,5):ping(start,770,.035,.23)
         if shot=="phone" or "звон" in line.lower():
             for j in range(3):ping(start+.16*j,660+220*(j%2),.046,.28)
         if shot=="street" or "побеж" in line.lower():

@@ -80,7 +80,7 @@ TOPICS = {
 }
 def evidence(title, desc):
     # Only use a concrete premise with substantive plot text or timed chapters.
-    if not re.search(r"\b(what if|what would happen|what happens if|what happens when|what would|if you|if everyone|can you|could we|what happens to|what happens inside|how long would|how long can|what happens when|could you|could humans)\b", title, re.I):
+    if not re.search(r"\b(why does|why do|how does|how do|how many|could you|can we|what if|what would happen|what happens if|what happens when|what would|if you|if everyone|can you|could we|what happens to|what happens inside|how long would|how long can|what happens when|could you|could humans)\b", title, re.I):
         return []
     parts = []
     chapters = []
@@ -105,7 +105,7 @@ def evidence(title, desc):
 
 def scan(pair):
     channel, name = pair
-    item = {"name": name, "channel": channel, "seen": 0, "videos": []}
+    item = {"name": name, "channel": channel, "seen": 0, "videos": [], "trends": []}
     try:
         with urllib.request.urlopen(
             "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel, timeout=10
@@ -129,16 +129,44 @@ def scan(pair):
             speed=views/hours
             groups.setdefault(category,[]).append(speed)
             lines = evidence(title,desc)
+            if category=="short" and views>=50000:
+                item["trends"].append(dict(video=key,original=title[:150],name=name,category=category,
+                    views=views,speed=round(speed,2),published=stamp,evidence=bool(lines)))
             if lines:
                 item["videos"].append({"name":name,"video":key,"original":title[:150],"lines":lines,"views":views,"published":stamp,
                     "category":category,"speed":round(speed,2)})
-        for v in item["videos"]:
+        for v in item["videos"]+item["trends"]:
             group=groups[v["category"]]
             v["sample"]=len(group)
             v["lift"]=round(v["speed"]/max(1,median(group)),2) if len(group)>=4 else None
     except (OSError, ValueError, ET.ParseError):
         pass
+    item["trends"].sort(key=trend_score,reverse=True)
+    # A thin Short supplies a topic only. Independent review cards supply the mechanism.
+    for v in item["trends"]:
+        if v["evidence"]:continue
+        for pattern,notes,shot in VERIFIED_TOPICS:
+            if re.search(pattern,v["original"],re.I):
+                item["videos"].append(dict(v,lines=notes.split("|"),verifiedTopic=True,visual=shot))
+                break
     return item
+
+
+VERIFIED_TOPICS=[
+    (r"rope around (?:the )?earth","Длина окружности равна двум пи, умноженным на радиус.|Сравниваем круглые петли с общим центром.|Прибавка к радиусу равна добавленной длине, делённой на два пи.|Для одного метра это около шестнадцати сантиметров независимо от начального радиуса.","rope"),
+    (r"hollow mask","Маска вогнутая.|Мозгу привычнее видеть лицо выпуклым.|При перемещении наблюдателя может возникнуть иллюзия поворота.|Вид сбоку показывает углубление носа.","mask"),
+    (r"float(?:ed)? upwards 1ft","В условной модели скорость подъёма около тридцати сантиметров в секунду.|За десять секунд подъём составит три метра.|При одинаковых этажах нужно считать промежутки между ними.|Между первым и третьим этажами два промежутка.","rise"),
+    (r"power your computer by typing","Условная клавиатура производит одну тысячную джоуля за нажатие.|Десять нажатий в секунду дают одну сотую ватта.|Выбранный для расчёта компьютер потребляет десять ватт.|При выбранных условиях требуются тысяча таких клавиатур без потерь.","keys"),
+    (r"cool down your room.*fridge","Открытая дверца пропускает прохладный воздух.|Холодильник переносит тепло от камеры к задней стенке.|Работа компрессора добавляет тепла.|В замкнутой комнате средняя температура в итоге возрастает.","fridge"),
+    (r"drive towards the sunset","Рассматриваем условный день равноденствия на экваторе.|Суточный оборот занимает около двадцати четырёх часов.|Длина экватора около сорока тысяч километров.|Чтобы удерживать закат на экваторе, нужно двигаться на запад со скоростью около тысячи шестисот семидесяти километров в час.","globe"),
+    (r"dropped a bowling ball in the mariana trench","У шаров одинакового диаметра бывает разная масса.|Выталкивающая сила зависит от объёма вытесненной воды.|Лёгкий шар со средней плотностью меньше воды всплывёт.|Более плотный шар начнёт тонуть. Не делаем прогноз о разрушении на глубине.","ball"),
+    (r"spin the earth twice as fast","В модели скорость вращения Земли вокруг оси удваивается.|Один оборот занимал примерно двадцать четыре часа.|Теперь на один оборот относительно звёзд нужно примерно двенадцать часов.|Период обращения вокруг Солнца в этой модели не меняли.","globe"),
+]
+
+
+def trend_score(v):
+    from math import log1p
+    return log1p(v.get("speed",0))*min(4,max(.4,v.get("lift") or 1))
 
 
 def tag_cost(tags):
@@ -153,8 +181,11 @@ def metadata(row):
     beats=row["beats"]
     intro=row.get("teaser") or (beats[1] if len(beats)>1 else "")
     question=row.get("question") or "Что бы ты проверил первым на месте Макса?"
-    parts=[title,beats[0],intro,question,"#АЧтоЕсли #Анимация "+("#Shorts" if short else "#Мультфильм")]
-    row["description"]="\\n\\n".join(dict.fromkeys(t.strip() for t in parts if t.strip()))
+    script=row.get("script",[])
+    lead=(row.get("lead") or (script[0].lstrip("> ") if script else title))
+    detail=row.get("detail","")
+    parts=[lead,beats[0],intro,detail,question,"#АЧтоЕсли #Анимация "+("#Shorts" if short else "#Мультфильм")]
+    row["description"]="\n\n".join(dict.fromkeys(t.strip() for t in parts if t.strip()))
     specific=list(row.get("keywords") or [])
     for pattern,terms in [
         ("этаж|лифт|небоскрёб","миллиард этажей|скорость лифта|небоскрёб|высота здания|архитектура|масштаб модели|строительство башни"),
@@ -271,14 +302,22 @@ def dialogue(llm, row, seed):
             continue
         fields = ["line"+str(j) for j in range(12 if long else (6 if quick else 8))]
         prompt = ("Сценарист мультфильма. Напиши только естественные реплики вслух на русском. "
-                  "Макс говорит от первого лица, хотя бы одну реплику друга начни знаком >. Первая фраза первой части до семи слов, сразу действие или тревожная находка. В финале дай ответ и короткий вопрос о конкретном выборе зрителя. "
+                  "Макс говорит от первого лица, хотя бы одну реплику друга начни знаком >. Первая фраза первой части до семи слов, сразу действие или тревожная находка. В финале дай прямой ответ. "
                   "Без имён говорящих, ремарок, рекламы, повторов и заголовка. "
                   + ("Двенадцать реплик общим объёмом 180 слов. В среднем 15-17 слов. Обозначь одну реплику друга знаком >. " if long else ("Всего 46-54 слова, покажи одну причину и следствие. " if quick else "Всего 65-80 слов. "))
                   + "План: " + " ".join(row["beats"]) + " Основа выпуска: " + row["source"]["analysis"] + " Предыдущие реплики: "
                   + " ".join(lines[-3:]) + " Сейчас только часть " + str(i+1) + " из "
                   + str(len(parts)) + " — " + part)
+        prompt+=(" Макс хочет добиться одной понятной цели. Лиза спорит с ним и предлагает проверку. "
+                 "В каждой реплике меняется действие или вывод. Исключи риторические повторы и вводные слова. "
+                 "Сохраняй предметы и правила предыдущей сцены. Пиши числа словами, используй ё. "
+                 "Сначала покажи зрителю улику, потом дай время догадаться, затем объясни её. "
+                 "Шутка в финале должна возвращать зрителя к начальной проблеме.")
+        if not long:
+            prompt+=(" Схема серии — "+("спор с проверкой двух прогнозов","загадка с одной видимой уликой",
+                "гонка с таймером","ошибка Макса и повторный опыт","выбор из двух вариантов")[int(row["id"][-1])%5])
         if i==0: prompt+=" Первая фраза — видимое событие, никаких приветствий."
-        if i==len(parts)-1: prompt+=" Последняя реплика — вопрос о выборе зрителя, предпоследняя завершает опыт."
+        if i==len(parts)-1: prompt+=" Предпоследняя реплика завершает опыт. Последняя — короткая шутка о первом кадре."
         for retry in range(2):
             key=seed+i+retry*100
             chunk=ask_fields(llm,prompt,fields,key,1050 if long else 480)
@@ -287,6 +326,8 @@ def dialogue(llm, row, seed):
                 continue
             if i==0 and len(chunk[0].split())>10:
                 print("Hook too long",row["id"],flush=True)
+                continue
+            if any(re.search(r"в этом видео|ставь лайк|подпишись|привет всем|как вы уже поняли|сегодня мы узнаем|вот это поворот|всем известно",x,re.I) for x in chunk):
                 continue
             if len(set(lines+chunk))!=len(lines+chunk):
                 continue
@@ -312,11 +353,14 @@ def dialogue(llm, row, seed):
         sample=lines if not long else lines[:3]+lines[11:-3:6]+lines[-3:]
         if review(llm,row["title"],[row["source"]["analysis"]]+row["beats"]+sample,seed+90):
             from art import shot_for
-            row.update(script=lines,reviewed=True,scene="studio",shots=[shot_for(s,row["topic"]) for s in lines],
-                       guest={"технологии":3,"Земля":2,"космос":5,"время":4}.get(row["topic"],1))
+            row.update(script=lines,reviewed=True,scene="studio",shots=[row["source"].get("visual") or shot_for(s,row["topic"]) for s in lines],
+                       guest=2)
             row.pop("draft",None)
             if lines[-1].endswith("?"):
                 row["question"]=lines[-1].lstrip(">")
+            if not row.get("teaser"):
+                row["teaser"]=row["beats"][1]
+            row.setdefault("detail","В начале у Макса и Лизы разные догадки. Сравни их с результатом опыта и найди момент, когда ответ уже можно было предсказать.")
             metadata(row)
     if not row.get("reviewed") and len(lines)>=72:
         row.pop("draft",None)
@@ -334,6 +378,8 @@ def from_video(llm, src, used, seed):
               "с Максом. Начни с понятной зрителю ситуации. Покажи, что изменилось и почему, закончи прямым "
               "ответом на вопрос. Не добавляй магию, чужие имена или произвольную вторую аномалию. "
               "Не переводи чужие реплики. Не выдумывай факты. /no_think\n"+json.dumps(data,ensure_ascii=False))
+    if src.get("verifiedTopic"):
+        prompt="Заголовок задаёт только тему. Фрагменты — редакционные факты. Не приписывай их автору. "+prompt
     fields = ["refs","analysis","subject","noun","title","hook","place","start","test","end"]
     refs,analysis,subject,noun,title,hook,place,*beats=ask_fields(llm,prompt,fields,seed,740)
     nums = [int(x) for x in re.findall(r"\d+",refs)]
@@ -360,6 +406,8 @@ def from_video(llm, src, used, seed):
     source={k:src[k] for k in ("video","name","original")}
     source.update({k:src[k] for k in ("views","published","speed","lift","sample","category") if k in src})
     source.update(analysis=analysis,basis="Описание автора на YouTube",references=sorted(set(nums)))
+    if src.get("verifiedTopic"):
+        source.update(basis="Тема Shorts и отдельная редакционная проверка механизма",visual=src["visual"])
     return dict(title=title,hook=hook.upper(),topic=topic,beats=beats,location=place,source=source,
                 method="Разбор YouTube · Qwen3",keywords=[noun])
 
@@ -452,18 +500,20 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
         # Keep slot identity stable even if only one usable source was found.
         def score(v,fmt):
             topic=next((k for k,val in TOPICS.items() if re.search(val[0],v["original"],re.I)),"тайна")
-            return min(12,v.get("lift") or 1)*(weights or {}).get((fmt,topic),1)
+            fit=1 if (fmt=="Shorts")== (v.get("category")=="short") else .18
+            repeats=sum(r.get("topic")==topic for r in rows.values())
+            return fit*(.5+trend_score(v))*(weights or {}).get((fmt,topic),1)/(1+repeats)**2
         tried=set()
         for i in (5,2,3,4,6,0,1):
             if time.monotonic()>DEADLINE: break
             fmt="7–10 мин" if i in LONG else "Shorts"
             parent=rows.get(PARENT.get(i))
-            if parent and (i not in rows or (not rows[i].get("script") and rows[i].get("related")==parent["id"])):
+            if not any(v.get("category")=="short" and v["video"] not in tried for v in pool) and parent and (i not in rows or (not rows[i].get("script") and rows[i].get("related")==parent["id"])):
                 selected=companion(day,i,parent,used)
                 if selected:
                     rows[i]=selected
                     used.append(selected["title"])
-            candidates=sorted((v for v in pool if v["video"] not in tried),key=lambda v:score(v,fmt),reverse=True)[:3]
+            candidates=sorted((v for v in pool if v["video"] not in tried and (fmt=="Shorts" or v.get("category")!="short")),key=lambda v:score(v,fmt),reverse=True)[:3]
             if i not in rows:
                 for v in candidates:
                     tried.add(v["video"])
@@ -487,7 +537,7 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
                         used.append(related["title"])
                 except errors as err: print("Related pending",type(err).__name__)
         # Save all source selections even when a long draft takes the whole time budget.
-        for i in (5,2,3,4,6,0,1):
+        for i in (3,0,4,1,6,5,2):
             if time.monotonic()>DEADLINE: break
             if i in rows and not (rows[i].get("reviewed") and rows[i].get("script")):
                 try:
@@ -497,7 +547,7 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
     print("Scripts and draft lengths",[(i,len(r.get("script",[])),len(r.get("draft",[]))) for i,r in rows.items()],flush=True)
     slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(len(TIMES))]
     return {"day":str(day),"items":slots,"attempt":attempt,"sources":[dict(name=s["name"],channel=s["channel"],
-            seen=s["seen"],eligible=len(s.get("videos",[])),leaders=[{k:v.get(k) for k in ("video","original","views","lift","sample","category")} for v in sorted(s.get("videos",[]),key=lambda x:x.get("lift") or 0,reverse=True)[:3]]) for s in sources]}
+            seen=s["seen"],trends=s.get("trends",[])[:5],eligible=len(s.get("videos",[])),leaders=[{k:v.get(k) for k in ("video","original","views","lift","sample","category")} for v in sorted(s.get("videos",[]),key=lambda x:x.get("lift") or 0,reverse=True)[:3]]) for s in sources]}
 
 
 def spin_off(llm,parent,used,i,day,seed):
@@ -547,7 +597,7 @@ def issue_history(today,initial,store=Path("editions"),posts=()):
         seen={(r.get("source") or {}).get("video") for r in history}
         used=[r["title"] for r in history if r.get("title")]
         weights=feedback(posts,history)
-        if ready and sum(1 for s in sources for v in s.get("videos",[]) if v["video"] not in seen)<7:
+        if ready and sum(1 for s in sources for v in s.get("videos",[]) if v.get("category")!="short" and v["video"] not in seen)<2:
             existing=reserve_cards(target,existing,seen,used,weights)
         issue=edition(target,sources,used,LocalEditor() if ready else None,seen,existing,weights)
         for row in issue["items"]:
