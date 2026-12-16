@@ -144,7 +144,7 @@
       "pending": true
     }
   ],
-  "attempt": 1,
+  "attempt": 2,
   "sources": [
     {
       "name": "xkcd's What If?",
@@ -162,23 +162,23 @@
         {
           "video": "1IVlILdETAw",
           "original": "What happens if you accidentally eat moldy food? - Josephine Wee",
-          "views": 5902513,
-          "lift": 10.37,
+          "views": 5913379,
+          "lift": 10.34,
           "sample": 15,
           "category": "watch"
         },
         {
           "video": "8RPK5KwYhgA",
           "original": "What if you didn’t brush your teeth for a year? - Justin Merritt",
-          "views": 1420071,
-          "lift": 1.13,
+          "views": 1421017,
+          "lift": 1.14,
           "sample": 15,
           "category": "watch"
         },
         {
           "video": "8EtdC9Bjubk",
           "original": "Can you solve the Billy Bonka riddle? - Edwin F. Meyer",
-          "views": 1219670,
+          "views": 1220594,
           "lift": 1.09,
           "sample": 15,
           "category": "watch"
