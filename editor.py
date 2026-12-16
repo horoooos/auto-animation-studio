@@ -147,6 +147,7 @@ def scan(pair):
         if v["evidence"]:continue
         for pattern,notes,shot in VERIFIED_TOPICS:
             if re.search(pattern,v["original"],re.I):
+                v["verified"]=True
                 item["videos"].append(dict(v,lines=notes.split("|"),verifiedTopic=True,visual=shot))
                 break
     return item
@@ -360,7 +361,9 @@ def dialogue(llm, row, seed):
                 row["question"]=lines[-1].lstrip(">")
             if not row.get("teaser"):
                 row["teaser"]=row["beats"][1]
-            row.setdefault("detail","В начале у Макса и Лизы разные догадки. Сравни их с результатом опыта и найди момент, когда ответ уже можно было предсказать.")
+            pivot=next((x.lstrip("> ") for x in lines[1:len(lines)//2+1] if x.startswith(">") and len(x)>15),"")
+            if pivot and pivot not in row["teaser"]:
+                row.setdefault("detail","«"+pivot+"»\n\nЧто в этой реплике помогает предсказать развязку? Сверь свою догадку с последним кадром.")
             metadata(row)
     if not row.get("reviewed") and len(lines)>=72:
         row.pop("draft",None)
@@ -379,7 +382,7 @@ def from_video(llm, src, used, seed):
               "ответом на вопрос. Не добавляй магию, чужие имена или произвольную вторую аномалию. "
               "Не переводи чужие реплики. Не выдумывай факты. /no_think\n"+json.dumps(data,ensure_ascii=False))
     if src.get("verifiedTopic"):
-        prompt="Заголовок задаёт только тему. Фрагменты — редакционные факты. Не приписывай их автору. "+prompt
+        prompt="Заголовок задаёт только тему. Фрагменты — редакционные факты. Не приписывай их автору. "+prompt.replace("ответ оригинала","ответ задачи")
     fields = ["refs","analysis","subject","noun","title","hook","place","start","test","end"]
     refs,analysis,subject,noun,title,hook,place,*beats=ask_fields(llm,prompt,fields,seed,740)
     nums = [int(x) for x in re.findall(r"\d+",refs)]

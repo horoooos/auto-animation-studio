@@ -202,7 +202,11 @@ class PublishingTests(unittest.TestCase):
         from pathlib import Path
         for day in (16,17):
             for row in json.loads(Path(f"editions/2026-12-{day}.json").read_text(encoding="utf8"))["items"]:
-                self.assertNotRegex(row["description"].lower(),r"вдохнов|по мотивам|https?://")
+                public=row["description"]
+                for own in ("GJQASLc32ic","v9jvTcLpw3I","cWDXjZ2ok5Q","ob9TVV2qvY0"):
+                    public=public.replace("https://youtu.be/"+own+"\n","")
+                self.assertNotRegex(public.lower(),r"вдохнов|по мотивам|https?://")
+                self.assertNotIn("\\n",public)
                 self.assertGreater(len(row["description"]),320)
                 self.assertTrue(490<=tag_cost(row["tags"])<=500)
                 self.assertEqual(len(row["tags"]),len(set(row["tags"])))

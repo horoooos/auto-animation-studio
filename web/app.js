@@ -69,6 +69,18 @@ function plan(){
   }
   const sources=data.days.find(d=>d.day===$('day').value)?.sources||[];
   const leaders=$('leaders');leaders.replaceChildren();
+  const clips=sources.flatMap(s=>s.trends||[]).sort((a,b)=>b.speed-a.speed);
+  if(clips.length){
+    leaders.append(el('h3','Shorts по просмотрам в час'));
+    for(const v of clips.slice(0,10)){
+      const block=el('div','','post');
+      block.append(el('small',v.name+' · '+v.views.toLocaleString('ru')+' просм. · '+Math.round(v.speed).toLocaleString('ru')+' в час'),
+        el('br',''),link(v.original,'https://www.youtube.com/shorts/'+encodeURIComponent(v.video)),
+        el('p',v.evidence?'Есть материал для разбора':v.verified?'Есть редакционная проверка':'Только тема, нужна проверка'));
+      leaders.append(block);
+    }
+    leaders.append(el('h3','Кандидаты для сценариев'));
+  }
   for(const s of sources)for(const v of s.leaders||[]){
     const block=el('div','','post');
     block.append(el('small',s.name+' · '+(v.lift==null?'Мало данных':'×'+v.lift)+' · '+v.views+' просмотров'),el('br',''),link(v.original,'https://youtu.be/'+encodeURIComponent(v.video)));

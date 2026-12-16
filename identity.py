@@ -196,8 +196,25 @@ def portrait_cover(row):
         a.poly(a.B,(78,-64),(132,-64),(105,-104))
     elif row.get("scene")=="jump":
         a.subject("globe",0,0,.4,1,1,"")
+        for x,y in [(-82,-82),(0,-114),(82,-82)]:
+            a.dot(x,y-16,9,W)
+            a.line(x,y,x,y+22,10,W)
+            for d in (-1,1):
+                a.line(x,y+5,x+15*d,y-9,6,W)
+                a.line(x,y+20,x+12*d,y+33,7,W)
         for d in (-1,1):
             for j in range(3):a.line(d*130,-30+j*25,d*177,-53+j*46,7,a.A)
+    elif shot=="dust":
+        for j in range(6):
+            y=-80+j*32%76
+            x=-180+61*j
+            a.box(x,y,58,118-y,4,"33446f")
+            for k in range(4):a.box(x+9,y+8+23*k,41,12,2,"ffd272")
+        for j in range(22):
+            x=-172+(j*53)%269
+            y=-72+(j*17)%173
+            a.line(x,y,x+42+j%3*14,y-10,3+j%4,"ffcd81")
+            a.dot(x-6,y+2,3,a.W)
     elif "чих" in title:
         planet(45,-25,93)
         a.dot(-96,49,66,a.N)
