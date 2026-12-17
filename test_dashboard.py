@@ -3,15 +3,185 @@ import unittest
 from editor import edition, tag_cost
 
 
+THEME="UCjXCoo0SOXZD8BFgb5ABlMg"
+HOOK="UCKDUYbvhGaPZyB-r8Mc83Ug"
+RESERVE="UCdvbGznFEcB7E3IS7Wo-F7A"
+EXCERPTS=[
+    "A girl discovers that the letterbox only opens when someone tells it a secret.",
+    "Her neighbor chooses to keep the missing letter rather than admit that he hid the parcel.",
+    "She gives up a concert ticket to make it home in time for her sister.",
+    "The courier returns the parcel after he hears the truth about his empty delivery bag.",
+]
+PLAN={
+    "refs":"1,2,4", "analysis":"В почтовом ящике тайну обменивают на письмо. Сосед скрывает посылку, а курьер возвращает её.",
+    "premise":"Почтовый ящик открывается только в обмен на секрет.",
+    "subject":"mailboxes", "noun":"почтовый ящик", "topic":"выбор",
+    "title":"А что, если почтовый ящик знает твой секрет?", "hook":"ЦЕНА БИЛЕТА", "place":"вокзал",
+    "start":"На вокзале Макс видит, как почтовый ящик требует секрет, чтобы выдать чужой билет.",
+    "test":"Макс выбирает вернуть билет через ящик и признаётся, что сам спрятал его у сестры.",
+    "end":"Услышав признание, ящик выдаёт билет сестре, а Макс остаётся на вокзале и объясняет ей свою ошибку.",
+}
+SPOKEN=[
+    "Ящик требует секрет за билет.",
+    ">Макс, там мой билет. Не говори им про письмо.",
+    "Я спрятал билет у сестры и теперь не могу забрать его.",
+    ">Скажешь это ящику, он услышит.",
+    "Я назвал свой секрет, и ящик отдал билет сестре.",
+    "Теперь она едет на концерт. Я остался объясняться.",
+]
+
+
+def story_fixture(channel=THEME, key="StoryVideo1", category="short"):
+    from editor import SOURCES
+    name,lane=SOURCES[channel]
+    return dict(video=key,original="What If All the Mailboxes Knew Your Secret?",
+                name=name,channel=channel,lane=lane,lines=EXCERPTS,category=category,
+                speed=760,views=200000,lift=2,sample=8)
+
+
+def feed_fixture(src):
+    return dict(channel=src["channel"],name=src["name"],lane=src["lane"],seen=1,videos=[src])
+
+
+class NarrativeTests(unittest.TestCase):
+    def model(self, *, novel="ДА"):
+        import json
+        from unittest.mock import Mock
+        def respond(**kwargs):
+            fields=kwargs["fields"]
+            if fields[0]=="refs":data=PLAN
+            elif fields==["grounded","novel"]:data=dict(grounded="ДА",novel=novel)
+            elif fields[0]=="line0":data={k:v for k,v in zip(fields,SPOKEN)}
+            else:data=dict(reason="Показаны явное правило, самостоятельный выбор героя и его последствия.",verdict="ГОДЕН")
+            return {"choices":[{"message":{"content":json.dumps(data,ensure_ascii=False)}}]}
+        return Mock(create_chat_completion=Mock(side_effect=respond))
+
+    def test_trust_lane_and_thin_author_material_are_fail_closed(self):
+        from unittest.mock import patch
+        from editor import SOURCES,checked_candidate,evidence,scan
+        self.assertEqual(SOURCES[THEME][1],"theme")
+        self.assertEqual(SOURCES[HOOK][1],"hook")
+        self.assertEqual(SOURCES[RESERVE][1],"reserve")
+        self.assertTrue(checked_candidate(story_fixture()))
+        self.assertFalse(checked_candidate(story_fixture(HOOK)))
+        self.assertFalse(checked_candidate(dict(story_fixture(HOOK),lane="theme")))
+        self.assertFalse(checked_candidate(dict(story_fixture(),channel="fake")))
+        self.assertFalse(checked_candidate(dict(story_fixture(),lines=["Only a title here."])))
+        self.assertFalse(checked_candidate(dict(story_fixture(),verifiedTopic=True)))
+        self.assertFalse(evidence("What If Your Friend Chose a Black Hole?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If You Encountered a Real Mass Shooting?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If Your Friend Knew Harry Potter?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If You Unlocked Goku's Power?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If Your Muscle Memory Was Better?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If You Were Born With 2 Hearts?", " ".join(EXCERPTS)))
+        with patch("editor.urllib.request.urlopen") as network:
+            self.assertFalse(scan(("untrusted",("Untrusted","theme")))["videos"])
+            network.assert_not_called()
+
+    def test_source_controls_plot_rejects_translated_conflict(self):
+        from editor import from_video
+        src=story_fixture()
+        self.assertIsNone(from_video(self.model(novel="НЕТ"),src,[],123))
+        model=self.model()
+        row=from_video(model,src,[],123)
+        self.assertEqual(row["source"]["references"],[1,2,4])
+        self.assertEqual(row["source"]["premise"],PLAN["premise"])
+        self.assertNotEqual(row["beats"][-1],row["source"]["analysis"])
+        checks=[c.kwargs["messages"][0]["content"] for c in model.create_chat_completion.call_args_list]
+        self.assertTrue(any("другой конфликт" in s and "тот же исход запрещены" in s for s in checks))
+        untrusted=self.model()
+        self.assertIsNone(from_video(untrusted,story_fixture(HOOK),[],123))
+        untrusted.create_chat_completion.assert_not_called()
+
+    def test_setup_short_and_manual_approval_gate(self):
+        from cloud import script
+        from dashboard import render_slots
+        from editor import dialogue,from_video,narrative_digest,narrative_opening
+        self.assertTrue(narrative_opening(SPOKEN[0]))
+        for line in ("А что если ящик знает секрет?", "Я пришёл. Ящик знает секрет.",
+                     ">Ящик требует секрет за билет.", "Сегодня мы узнаем про ящик.", "Что ящик требует?"):
+            self.assertFalse(narrative_opening(line),line)
+        model=self.model()
+        row=from_video(model,story_fixture(),[],123)
+        row.update(id="2032-04-04-3",time="08:30",format="Shorts",experiment="compact")
+        dialogue(model,row,123)
+        self.assertIs(row["reviewed"],False)
+        self.assertNotIn("script",row)
+        self.assertEqual(row["draft"][0],SPOKEN[0])
+        self.assertEqual(render_slots(dict(day="2032-04-04",items=[None,None,None,row]))[3]["state"],"awaiting_editor")
+        with self.assertRaisesRegex(ValueError,"Unreviewed"):
+            script(row,3)
+        released=dict(row,script=row["draft"],reviewed=True,editorialStatus="approved")
+        with self.assertRaisesRegex(ValueError,"Unreviewed"):
+            script(released,3)
+        released["approval"]=dict(kind="owner",checkedAt="2032-04-04T07:00:00+03:00",
+                                  scopeSha256=narrative_digest(released))
+        self.assertEqual(script(released,3)[0][1],SPOKEN[0])
+        with self.assertRaisesRegex(ValueError,"Unreviewed"):
+            script(dict(released,script=[SPOKEN[0]+" И свет погас.",*SPOKEN[1:]]),3)
+        prompts=[c.kwargs["messages"][0]["content"] for c in model.create_chat_completion.call_args_list]
+        self.assertTrue(any("одно утвердительное предложение" in p and "прежде чем пойдёт сюжет" in p for p in prompts))
+
+    def test_theme_precedes_reserve_even_when_its_views_are_lower(self):
+        from editor import edition
+        from unittest.mock import patch
+        core=story_fixture()
+        reserve=dict(story_fixture(RESERVE,"ReserveVid1"),views=9999999,speed=99999)
+        hook=dict(story_fixture(HOOK,"HookVideo01"),views=99999999,speed=999999)
+        with patch("editor.from_video",return_value=None) as writer:
+            rows=edition("2032-04-04",[feed_fixture(v) for v in (reserve,hook,core)],[],object())["items"]
+        self.assertEqual([x.args[1]["video"] for x in writer.call_args_list],[core["video"],reserve["video"]])
+        self.assertTrue(all(x.get("pending") for x in rows))
+
+    def test_editor_entrypoint_freezes_archive_no_science_refill(self):
+        import json
+        from datetime import date
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from editor import issue_history, next_target
+        archived=date(2032,4,3)
+        today=date(2032,4,4)
+        frozen=dict(id="2032-04-04-2",title="Научный архивный черновик",source={"video":"legacy"})
+        rows=[dict(id=f"2032-04-04-{i}",title="",pending=True) for i in range(7)]
+        rows[2]=frozen
+        frozen_full=[dict(id=f"2032-04-04-{i}",title=f"Старый выпуск {i}") for i in range(7)]
+        self.assertEqual(next_target(today,[dict(day=str(today),items=frozen_full)],4),"2032-04-05")
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)
+            old={"day":str(archived),"items":[dict(frozen,id="2032-04-03-2")]}
+            (path / f"{archived}.json").write_text(json.dumps(old,ensure_ascii=False),encoding="utf-8")
+            archived_bytes=(path / f"{archived}.json").read_bytes()
+            (path / f"{today}.json").write_text(json.dumps(dict(day=str(today),items=rows)),encoding="utf-8")
+            # Scope the fixture to one approved narrative Short. Empty slots may fill,
+            # but legacy occupied rows and earlier editions never change.
+            fixture=feed_fixture(story_fixture())
+            with (patch.dict("os.environ",{"EDITOR_READY":"1"}),
+                  patch("editor.next_target",return_value=str(today)),
+                  patch("editor.scan",side_effect=lambda pair:fixture if pair[0]==THEME else
+                        dict(channel=pair[0],name=pair[1][0],lane=pair[1][1],seen=0,videos=[])),
+                  patch("editor.LocalEditor",return_value=self.model()),
+                  patch("editor.reserve_cards") as reserve,patch("editor.companion") as companion):
+                out=issue_history(today,[],path)
+            reserve.assert_not_called();companion.assert_not_called()
+            self.assertEqual((path / f"{archived}.json").read_bytes(),archived_bytes)
+            current=out[-1]["items"]
+            self.assertEqual(current[2],frozen)
+            self.assertEqual(current[3]["source"]["channel"],THEME)
+            self.assertIs(current[3]["reviewed"],False)
+            self.assertNotIn("script",current[3])
+            self.assertEqual(current[3]["editorialStatus"],"awaiting_review")
+            self.assertTrue(current[5]["pending"])
+
+
 class CalendarTests(unittest.TestCase):
     def test_no_title_only_or_recycled_source(self):
         from unittest.mock import patch
         from editor import evidence
         self.assertFalse(evidence("What if gravity disappeared?", "Subscribe now!"))
         self.assertTrue(all(r.get("pending") for r in edition("2030-01-02",[],[])["items"]))
-        video=dict(video="bJ_F765NMD0",original="What if gravity disappeared?",
-                   name="Channel",lines=["a","b","c","d"])
-        feed=[dict(name="Channel",channel="id",seen=1,videos=[video])]
+        video=story_fixture(key="bJ_F765NMD0")
+        feed=[feed_fixture(video)]
         with patch("editor.from_video") as writer:
             self.assertTrue(all(r.get("pending") for r in edition("2030-01-02",feed,[],object(),{"bJ_F765NMD0"})["items"]))
             writer.assert_not_called()
@@ -69,7 +239,7 @@ class CalendarTests(unittest.TestCase):
         model = Mock()
         model.create_chat_completion.side_effect = TimeoutError()
         with self.assertRaises(TimeoutError):
-            from_video(model,dict(original="What if?",lines=[]),[],12)
+            from_video(model,story_fixture(),[],12)
 
     def test_reject_contradiction(self):
         from unittest.mock import Mock
@@ -107,20 +277,24 @@ class CalendarTests(unittest.TestCase):
             for i in range(9):
                 art.experiment(scene,i,.5,3+i,.4)
 
-    def test_partial_day_resumes_only_drafts(self):
-        from editor import complete
+    def test_partial_day_resumes_only_new_narrative_drafts(self):
+        from editor import EDITORIAL_MODE, complete
         from unittest.mock import patch
         day="2032-03-04"
         old={"items":[dict(id=f"{day}-{i}",title=str(i),source={"video":"abc"},script=["done"],reviewed=True) for i in range(7)]}
-        old["items"][2].pop("script")
-        old["items"][2].pop("reviewed")
-        self.assertFalse(complete(old))
+        for n in (1,2):
+            del old["items"][n]["script"]
+            del old["items"][n]["reviewed"]
+        old["items"][2]["source"].update(channel=THEME,name="IFNation",lane="theme",
+                                            mode=EDITORIAL_MODE,premise=PLAN["premise"])
         with patch("editor.dialogue",side_effect=lambda llm,r,seed:r.update(script=["fixed"],reviewed=True)) as write:
             new=edition(day,[],[],object(),previous=old)
-            self.assertEqual(write.call_count,1)
-            self.assertEqual(new["items"][0]["script"],["done"])
-            self.assertEqual(new["items"][2]["script"],["fixed"])
-            self.assertTrue(complete(new))
+        self.assertEqual(write.call_count,1)
+        self.assertEqual(new["items"][0],old["items"][0])
+        self.assertEqual(new["items"][1],old["items"][1])
+        self.assertEqual(new["items"][2]["script"],["fixed"])
+        self.assertFalse(complete(new))
+
 
     def test_all_slots(self):
         import json,art
@@ -257,14 +431,29 @@ class PublishingTests(unittest.TestCase):
             self.assertNotIn("\\n",r["description"])
             self.assertIn("\n\n",r["description"])
 
-    def test_ranked_short_evidence(self):
-        from editor import scan
+    def test_ranked_short_evidence_does_not_promote_science_or_hooks(self):
+        from editor import SOURCES,scan
         from unittest.mock import patch
         from io import BytesIO
-        entries="".join(f'<entry><videoId>{i:011}</videoId><title>{t}</title><link href="https://www.youtube.com/shorts/{i:011}"/><statistics views="{v}"/></entry>' for i,(t,v) in enumerate([("Random",10),("Unknown",20),("Other",100000),("Hollow Mask Illusion",900000)]))
-        with patch("editor.urllib.request.urlopen",return_value=BytesIO(f'<feed><channelId>abc</channelId>{entries}</feed>'.encode())):
-            data=scan(("abc","Example"))
-        self.assertEqual(len(data["trends"]),2)
-        self.assertEqual(len(data["videos"]),1)
-        self.assertEqual(data["videos"][0]["visual"],"mask")
-
+        from html import escape
+        def response(channel,entry_channel):
+            entries="".join(f'<entry><channelId>{entry_channel}</channelId><videoId>{i:011}</videoId>'
+                            f'<title>{escape(t)}</title><link href="https://www.youtube.com/shorts/{i:011}"/>'
+                            f'<description>{escape(desc)}</description><statistics views="{v}"/></entry>'
+                            for i,(t,v,desc) in enumerate([
+                                ("Unknown",20,""),
+                                ("Hollow Mask Illusion",900000,""),
+                                ("What If All the Mailboxes Knew Your Secret?",150000," ".join(EXCERPTS))]))
+            return BytesIO(f"<feed><channelId>{channel}</channelId>{entries}</feed>".encode())
+        for channel,wanted in [(THEME,1),(HOOK,0)]:
+            with patch("editor.urllib.request.urlopen",return_value=response(channel,channel)):
+                data=scan((channel,SOURCES[channel]))
+            self.assertEqual(len(data["trends"]),2)
+            self.assertEqual(len(data["videos"]),wanted)
+            self.assertFalse(data["trends"][0].get("verifiedTopic"))
+            if wanted:
+                self.assertEqual(data["videos"][0]["lane"],"theme")
+        with patch("editor.urllib.request.urlopen",return_value=response(THEME,HOOK)):
+            data=scan((THEME,SOURCES[THEME]))
+        self.assertEqual(data["seen"],0)
+        self.assertFalse(data["videos"])

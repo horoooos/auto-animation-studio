@@ -9,7 +9,7 @@ function link(title,url){
   const n=el('a',title+' ↗');n.href=url;n.target='_blank';n.rel='noopener';return n;
 }
 const slotLabels={ready:'Сценарий принят для сборки',empty:'Нет идеи',no_script:'Нет полного сценария',
-  no_source:'Нет разбора источника',unreviewed:'Нет редакционной проверки',format:'Не тот формат',
+  no_source:'Нет разбора источника',awaiting_editor:'Черновик ждёт независимой проверки',unreviewed:'Нет редакционной проверки',format:'Не тот формат',
   storyboard:'Раскадровка не совпадает с репликами',length:'Длина текста вне допуска',invalid:'Неверные данные слота'};
 let data;
 function plan(){
@@ -42,7 +42,7 @@ function plan(){
     if(post)card.append(link('Найдено в ленте YouTube','https://www.youtube.com/watch?v='+encodeURIComponent(post.video)));
     if(item.source?.analysis){
       const src=item.source;
-      card.append(el('h3','Оригинал на YouTube'),link(src.name+' · '+src.original,'https://www.youtube.com/watch?v='+encodeURIComponent(src.video)),el('p',src.basis),el('p',src.analysis),el('h3','Версия Макса'),beats);
+      card.append(el('h3',src.mode==='narrative-v1'?'Источник исходного правила':'Оригинал на YouTube'),link(src.name+' · '+src.original,'https://www.youtube.com/watch?v='+encodeURIComponent(src.video)),el('p',src.basis),el('p',src.analysis),el('h3','Версия Макса'),beats);
     }
     if(item.cover){
       const pic=el('img','');pic.src=item.cover;pic.alt=item.title;pic.loading='lazy';pic.style='width:100%;max-height:350px;object-fit:contain;margin:12px auto';
@@ -77,15 +77,15 @@ function plan(){
   const leaders=$('leaders');leaders.replaceChildren();
   const clips=sources.flatMap(s=>s.trends||[]).sort((a,b)=>b.speed-a.speed);
   if(clips.length){
-    leaders.append(el('h3','Shorts по просмотрам в час'));
+    leaders.append(el('h3','Сигналы по открытым просмотрам в час'));
     for(const v of clips.slice(0,10)){
       const block=el('div','','post');
       block.append(el('small',v.name+' · '+v.views.toLocaleString('ru')+' просм. · '+Math.round(v.speed).toLocaleString('ru')+' в час'),
-        el('br',''),link(v.original,'https://www.youtube.com/shorts/'+encodeURIComponent(v.video)),
-        el('p',v.evidence?'Есть материал для разбора':v.verified?'Есть редакционная проверка':'Только тема, нужна проверка'));
+        el('br',''),link(v.original,(v.category==='short'?'https://www.youtube.com/shorts/':'https://youtu.be/')+encodeURIComponent(v.video)),
+        el('p',v.lane==='hook'?'Только для приёмов монтажа, не для сюжета':v.evidence?'Есть материал автора для разбора':v.verified?'Архивная редакционная проверка':'Только сигнал, нужен материал автора'));
       leaders.append(block);
     }
-    leaders.append(el('h3','Кандидаты для сценариев'));
+    leaders.append(el('h3','Источники с материалом для сценариев'));
   }
   for(const s of sources)for(const v of s.leaders||[]){
     const block=el('div','','post');
@@ -93,7 +93,8 @@ function plan(){
     leaders.append(block);
   }
   if(!leaders.children.length)leaders.append(el('p','Для выбранной даты нет сравнительных замеров.'));
-  $('sources').textContent=sources.map(s=>s.name+' · '+s.seen+(s.eligible!=null?' (с материалом для разбора '+s.eligible+')':'')).join('   /   ')||(rows.some(r=>r.source?.analysis)?'Отобрано вручную · '+rows.length+' видео':'Архив');
+  const lanes={theme:'сюжеты',reserve:'резерв сюжетов',hook:'приёмы монтажа'};
+  $('sources').textContent=sources.map(s=>s.name+' · '+(lanes[s.lane]?lanes[s.lane]+' · ':'')+s.seen+(s.eligible!=null?' (с материалом для разбора '+s.eligible+')':'')).join('   /   ')||(rows.some(r=>r.source?.analysis)?'Отобрано вручную · '+rows.length+' видео':'Архив');
 }
 async function status(){
  const res=await fetch('status.json',{cache:'no-store'});

@@ -10,7 +10,7 @@ lock = threading.Lock()
 jobs = {}
 attempts = {}
 errors = {}
-from editor import LONG, TIMES
+from editor import EDITORIAL_MODE, LONG, TIMES, narrative_approved
 
 
 def today():
@@ -21,6 +21,8 @@ def script(row, slot):
     if slot not in range(len(TIMES)) or row["format"] != ("7–10 мин" if slot in LONG else "Shorts"):
         raise ValueError("Format")
     if row.get("reviewed") is not True or not row.get("source",{}).get("analysis") or not row.get("script"):
+        raise ValueError("Unreviewed")
+    if row["source"].get("mode")==EDITORIAL_MODE and not narrative_approved(row):
         raise ValueError("Unreviewed")
     lines=row["script"]
     if row.get("shots") and len(lines)!=len(row["shots"]):
