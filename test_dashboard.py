@@ -74,6 +74,8 @@ class NarrativeTests(unittest.TestCase):
         self.assertFalse(evidence("What If You Unlocked Goku's Power?", " ".join(EXCERPTS)))
         self.assertFalse(evidence("What If Your Muscle Memory Was Better?", " ".join(EXCERPTS)))
         self.assertFalse(evidence("What If You Were Born With 2 Hearts?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If the Speed of Light Was 30 MPH?", " ".join(EXCERPTS)))
+        self.assertFalse(evidence("What If You Became President During a Nuclear Attack?", " ".join(EXCERPTS)))
         with patch("editor.urllib.request.urlopen") as network:
             self.assertFalse(scan(("untrusted",("Untrusted","theme")))["videos"])
             network.assert_not_called()
@@ -448,6 +450,7 @@ class PublishingTests(unittest.TestCase):
         for channel,wanted in [(THEME,1),(HOOK,0)]:
             with patch("editor.urllib.request.urlopen",return_value=response(channel,channel)):
                 data=scan((channel,SOURCES[channel]))
+            self.assertTrue(data["feedOK"])
             self.assertEqual(len(data["trends"]),2)
             self.assertEqual(len(data["videos"]),wanted)
             self.assertFalse(data["trends"][0].get("verifiedTopic"))
@@ -457,3 +460,7 @@ class PublishingTests(unittest.TestCase):
             data=scan((THEME,SOURCES[THEME]))
         self.assertEqual(data["seen"],0)
         self.assertFalse(data["videos"])
+        with patch("editor.urllib.request.urlopen",side_effect=TimeoutError):
+            unavailable=scan((THEME,SOURCES[THEME]))
+        self.assertFalse(unavailable["feedOK"])
+        self.assertFalse(unavailable["videos"])

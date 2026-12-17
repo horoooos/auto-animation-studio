@@ -94,7 +94,7 @@ function plan(){
   }
   if(!leaders.children.length)leaders.append(el('p','Для выбранной даты нет сравнительных замеров.'));
   const lanes={theme:'сюжеты',reserve:'резерв сюжетов',hook:'приёмы монтажа'};
-  $('sources').textContent=sources.map(s=>s.name+' · '+(lanes[s.lane]?lanes[s.lane]+' · ':'')+s.seen+(s.eligible!=null?' (с материалом для разбора '+s.eligible+')':'')).join('   /   ')||(rows.some(r=>r.source?.analysis)?'Отобрано вручную · '+rows.length+' видео':'Архив');
+  $('sources').textContent=sources.map(s=>s.name+' · '+(lanes[s.lane]?lanes[s.lane]+' · ':'')+(s.feedOK===false?'лента недоступна':s.seen)+(s.eligible!=null?' (с материалом для разбора '+s.eligible+')':'')).join('   /   ')||(rows.some(r=>r.source?.analysis)?'Отобрано вручную · '+rows.length+' видео':'Архив');
 }
 async function status(){
  const res=await fetch('status.json',{cache:'no-store'});

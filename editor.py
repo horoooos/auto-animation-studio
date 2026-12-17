@@ -98,13 +98,18 @@ _SCIENCE = re.compile(r"\b(?:atoms?|electron\w*|quantum|neutron\w*|black hole|gr
                       r"thermodynamic\w*|photosynthesis|molecules?|biology|chemistry|physics|"
                       r"astronom\w*|orbit\w*|equations?|formul\w*|density|hollow mask illusion|"
                       r"continents? drift|mariana trench|what happens inside the body|tsunami|"
-                      r"muscle memory|human anatomy|immune system|body adapt\w*|"
+                      r"speed of (?:light|sound)|light[- ]?speed|time dilation|laws of physics|"
+                      r"voltage|electromagnet\w*|human anatomy|immune system|body adapt\w*|muscle memory|"
+                      r"скорост\w* (?:света|звука)|закон\w* физики|"
                       r"born with (?:a |an |\d+ |two |three |four )?(?:hearts?|brains?|lungs?|organs?)|"
                       r"гравитац\w*|термодинамик\w*|фотосинтез\w*|молекул\w*|астроном\w*|"
                       r"нейтрон\w*|ч[её]рн\w* дыр\w*|плотност\w*|уравнени\w*|научн\w* эксперимент\w*)\b", re.I)
 _UNSUITABLE = re.compile(r"\b(?:true crime|real-life (?:attack|murder)|real (?:attack|shooting|murder)|"
                           r"(?:mass|school) shooting|terroris\w*|terror attack|massacre|genocide|"
                           r"how to (?:kill|shoot|poison|hurt|build a weapon)|weapons?|guns?|explosives?|"
+                          r"(?:nuclear|atomic) (?:attacks?|strikes?|bombs?|war)|air strikes?|airstrikes?|missiles?|"
+                          r"firearms?|bombings?|mass attacks?|tortur\w*|serial killers?|"
+                          r"ядерн\w* (?:удар\w*|атак\w*|бомб\w*|войн\w*)|"
                           r"shooting someone|tried to kill you|mass murder|gore|compilation|best moments|try not to laugh|reaction video|"
                           r"minecraft|roblox|marvel|harry potter|star wars|pokemon|pokémon|fortnite|"
                           r"skibidi|five nights at freddy.s|sonic the hedgehog|among us|"
@@ -165,9 +170,9 @@ def scan(pair):
     channel, _ = pair
     trusted = SOURCES.get(channel)
     if not trusted:
-        return {"name": "", "channel": channel, "lane": "unknown", "seen": 0, "videos": [], "trends": []}
+        return {"name": "", "channel": channel, "lane": "unknown", "seen": 0, "videos": [], "trends": [], "feedOK": False}
     name, lane = trusted
-    item = {"name": name, "channel": channel, "lane": lane, "seen": 0, "videos": [], "trends": []}
+    item = {"name": name, "channel": channel, "lane": lane, "seen": 0, "videos": [], "trends": [], "feedOK": False}
     try:
         with urllib.request.urlopen(
             "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel, timeout=10
@@ -175,6 +180,7 @@ def scan(pair):
             root = ET.fromstring(r.read(2_000_000))
         if root.findtext("{*}channelId") not in (channel, channel[2:]):
             return item
+        item["feedOK"] = True
         groups = {}
         for entry in root.findall("{*}entry")[:15]:
             key = entry.findtext("{*}videoId") or ""
@@ -211,8 +217,9 @@ def scan(pair):
             group=groups[v["category"]]
             v["sample"]=len(group)
             v["lift"]=round(v["speed"]/max(1,median(group)),2) if len(group)>=4 else None
-    except (OSError, ValueError, ET.ParseError):
-        pass
+    except (OSError, ValueError, ET.ParseError) as error:
+        item["feedOK"] = False
+        print("Reference feed unavailable",channel,type(error).__name__,getattr(error,"code",""),flush=True)
     item["trends"].sort(key=trend_score,reverse=True)
     return item
 
@@ -741,7 +748,7 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
     print("Scripts and draft lengths",[(i,len(r.get("script",[])),len(r.get("draft",[]))) for i,r in rows.items()],flush=True)
     slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(len(TIMES))]
     return {"day":str(day),"items":slots,"attempt":attempt,"sources":[dict(name=s["name"],channel=s["channel"],
-            lane=s.get("lane"),seen=s["seen"],trends=s.get("trends",[])[:5],eligible=len(s.get("videos",[])),
+            lane=s.get("lane"),feedOK=s.get("feedOK"),seen=s["seen"],trends=s.get("trends",[])[:5],eligible=len(s.get("videos",[])),
             leaders=[{k:v.get(k) for k in ("video","original","views","lift","sample","category")} for v in
                      sorted(s.get("videos",[]),key=lambda x:x.get("lift") or 0,reverse=True)[:3]]) for s in sources]}
 
