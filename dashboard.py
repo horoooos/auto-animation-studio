@@ -263,7 +263,7 @@ def observations(posts,now,path=Path("editions/audience.json")):
 def render_slots(edition):
     """Public input readiness, not a render result, a QA approval, or an upload."""
     from cloud import script
-    from editor import LONG, TIMES
+    from editor import EDITORIAL_MODE, LONG, TIMES
 
     day = edition["day"]
     # cloud.run only accepts editions from the seven-slot production calendar.
@@ -281,17 +281,20 @@ def render_slots(edition):
             state = "invalid"
         elif row.get("pending") and not row.get("title") and not row.get("script"):
             state = "empty"
+        elif (isinstance(row.get("source"),dict) and row["source"].get("mode")==EDITORIAL_MODE
+              and row.get("editorialStatus")=="awaiting_review" and not row.get("script")):
+            state = "awaiting_editor"
         else:
             try:
                 script(row, i)
             except ValueError as exc:
-                if str(exc) == "Unreviewed":
+                if str(exc) in ("Unreviewed", "Archive input required"):
                     if not row.get("script"):
                         state = "no_script"
                     elif not isinstance(row.get("source"), dict) or not row["source"].get("analysis"):
                         state = "no_source"
                     else:
-                        state = "unreviewed"
+                        state = "archive_only" if str(exc) == "Archive input required" else "unreviewed"
                 else:
                     state = {"Format": "format", "Storyboard": "storyboard",
                              "Script length": "length"}.get(str(exc), "invalid")
