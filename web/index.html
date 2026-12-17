@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>А что, если… • Студия Макса</title>
-<link rel="stylesheet" href="style.css?v=8">
-<header><div class="wrap bar"><strong><i>?</i> А что, если…</strong><nav><a href="#plan">План</a><a href="#growth">Аналитика</a><a href="#posts">Канал</a><a href="#logs">Запуски</a></nav><button id="refresh">↻ Обновить</button></div></header>
+<link rel="stylesheet" href="style.css?v=9">
+<header><div class="wrap bar"><strong><i>?</i> А что, если…</strong><nav><a href="#hq">Штаб</a><a href="#plan">План</a><a href="#growth">Аналитика</a><a href="#posts">Канал</a><a href="#logs">Запуски</a></nav><a class="hq-mobile-link" href="#hq">Штаб</a><button id="refresh">↻ Обновить</button></div></header>
 <main class="wrap">
 <section class="hero">
 <div><small>ПАНЕЛЬ СТУДИИ &nbsp; / &nbsp; МСК</small>
@@ -28,6 +28,48 @@
 <div><small>ТЕСТОВЫЙ РЕНДЕР</small><h2 id="ci">Проверка…</h2><p id="ciTime">GitHub Actions</p></div>
 <div><small>ЛЕНТА YOUTUBE</small><h2 id="total">—</h2><p id="feed">Последние видео канала</p></div>
 </div>
+<section id="hq" aria-labelledby="hq-title">
+  <div class="hq-mast">
+    <div><small>СТУДИЯ МАКСА &nbsp; / &nbsp; УПРАВЛЕНИЕ</small><h2 id="hq-title">Штаб студии</h2>
+    <p>Публичные итоги работы команды и состояние календаря. Без списка личных задач и онлайн-статусов агентов.</p>
+    <div class="hq-links"><a id="hq-intake" rel="noopener noreferrer" target="_blank" title="Закрытая форма владельца в ChatGPT" hidden>Поставить задачу</a><a class="hq-jump" href="#hq-compose">К черновику задачи ↓</a></div></div>
+    <div class="hq-edition"><small>ПУБЛИЧНЫЙ СРЕЗ</small><p id="hq-stamp" aria-live="polite">Проверяем дату среза…</p></div>
+  </div>
+  <div class="hq-grid">
+    <div class="hq-work">
+      <h3>Команда</h3>
+      <ul class="hq-roles" id="hq-roles"><li>Сведения загружаются…</li></ul>
+      <h3>Состояние работы</h3>
+      <div class="hq-task" id="hq-plan">
+        <h4>Календарь выпуска</h4>
+        <p>Проверяем последний снимок календаря…</p>
+      </div>
+      <div id="hq-counts" aria-label="Итоги публичного среза"></div>
+      <div class="hq-tasks" id="hq-tasks"><p>Загружаем подтверждённые изменения…</p></div>
+    </div>
+    <div class="hq-composer" id="hq-compose">
+      <small>ЛИЧНЫЙ ЧЕРНОВИК</small>
+      <h3>Задача для студии</h3>
+      <p>Собери текст и вставь его в личный чат. Сайт не отправляет и не сохраняет черновик.</p>
+      <form id="hq-form" autocomplete="off">
+        <label for="hq-role">Кому</label>
+        <select id="hq-role"><option>Директор студии</option><option>Технический директор</option><option>Аналитик канала</option><option>Редактор озвучки</option><option>Сюжетный редактор</option></select>
+        <label for="hq-task">Что сделать</label>
+        <input id="hq-task" type="text" maxlength="96" spellcheck="false" required placeholder="Например, переделать первые 3 секунды Shorts">
+        <label for="hq-result">Какой результат нужен</label>
+        <textarea id="hq-result" rows="4" maxlength="700" spellcheck="false" required placeholder="Что должно измениться и как это проверить"></textarea>
+        <button id="hq-build" type="submit" disabled>Собрать черновик</button>
+      </form>
+      <div id="hq-preview" hidden>
+        <label for="hq-draft">Текст задачи</label>
+        <textarea id="hq-draft" rows="6" readonly></textarea>
+        <button type="button" id="hq-copy">Скопировать текст</button>
+      </div>
+      <p id="hq-composer-status" role="status">Ничего не отправлено.</p>
+      <noscript><p>Для сборки черновика нужен JavaScript. Форма не отправляет данные.</p></noscript>
+    </div>
+  </div>
+</section>
 <div class="grid">
 <div><section id="plan"><div class="head"><h2>Идеи выпусков</h2><select aria-label="Дата плана" id="day"></select></div>
 <p>Открой идею, чтобы увидеть сюжет, превью, описание и теги. Время в плане не означает отправку на YouTube.</p>
@@ -45,4 +87,4 @@
 <div id="runs">Получаем журнал…</div></section>
 <section><h2>Как работает студия</h2><p>GitHub обновляет план и сверяет ленту каждые три часа по Москве. Возможны задержки.</p><p>Тест движка на GitHub и сборка выпусков на Render выполняются отдельно. Время в плане не подтверждает публикацию.</p><a href="https://github.com/horoooos/auto-animation-studio">Исходный код ↗</a></section></aside>
 </div></main><footer class="wrap">А ЧТО, ЕСЛИ… &nbsp; / &nbsp; СТУДИЯ МАКСА</footer>
-<script src="app.js?v=11"></script></html>
+<script src="hq.js?v=1"></script><script src="app.js?v=12"></script></html>

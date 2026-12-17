@@ -99,6 +99,7 @@ async function status(){
  const res=await fetch('status.json',{cache:'no-store'});
  if(!res.ok)throw Error();
  const d=await res.json();
+ window.studioHQ?.showPlan(d);
  if(data?.updated===d.updated)return;
  const keep=$('day').value;data=d;
  $('update').textContent='План обновлён '+date(d.updated)+' МСК';
@@ -143,7 +144,7 @@ async function logs(){
 }
 async function refresh(){
  $('refresh').disabled=true;
- await Promise.all([status().catch(()=>{$('update').textContent='Нет свежих данных. Повтори обновление.'}),logs().catch(()=>{$('ci').textContent='Нет связи';$('runs').textContent='Журнал недоступен. Открой GitHub по ссылке «Все».'})]);
+ await Promise.all([status().catch(()=>{$('update').textContent='Нет свежих данных. Повтори обновление.';window.studioHQ?.planUnavailable()}),logs().catch(()=>{$('ci').textContent='Нет связи';$('runs').textContent='Журнал недоступен. Открой GitHub по ссылке «Все».'}),window.studioHQ?.refresh()]);
  $('refresh').disabled=false;
 }
 $('day').onchange=plan;$('refresh').onclick=refresh;refresh();
