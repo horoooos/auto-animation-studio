@@ -128,6 +128,7 @@ def synthesize_cue(model, line, pace, who):
 
 # Only the explicit Shorts opt-in uses this pinned synthetic Russian voice set.
 TINY_VOCA_VERSION = "0.2.3"
+TINY_VOCA_ONNXRUNTIME = "1.32.0"
 TINY_VOCA_REVISION = "406538817cc365e55b6571c12b81ca74e4cb878c"
 TINY_VOCA_FILES = {
     "model.onnx": (21398935, "52427c7cba5cd0ae92634d93fd52ed7fb42935617bb3393f0d89a9d069210f42"),
@@ -198,12 +199,20 @@ def install_tiny_voca(folder=TINY_VOCA_DIR):
 
 
 def load_tiny_voca():
-    import tiny_voca_ru
-
+    folder = Path(os.environ.get("STUDIO_TINY_VOCA_DIR", str(TINY_VOCA_DIR)))
+    try:
+        check_tiny_voca_files(folder)
+    except ValueError as exc:
+        raise ValueError(f"{exc}; Tiny Voca assets require STUDIO_BUILD_TINY_VOCA=1") from exc
+    try:
+        import onnxruntime
+        import tiny_voca_ru
+    except ImportError as exc:
+        raise ValueError("Tiny Voca runtime not staged; build with STUDIO_BUILD_TINY_VOCA=1") from exc
     if tiny_voca_ru.__version__ != TINY_VOCA_VERSION:
         raise ValueError("Tiny Voca package version mismatch")
-    folder = Path(os.environ.get("STUDIO_TINY_VOCA_DIR", str(TINY_VOCA_DIR)))
-    check_tiny_voca_files(folder)
+    if onnxruntime.__version__ != TINY_VOCA_ONNXRUNTIME:
+        raise ValueError("Tiny Voca requires pinned x86_64 CPU onnxruntime==" + TINY_VOCA_ONNXRUNTIME)
     model = tiny_voca_ru.Synthesizer.from_pretrained(
         folder / "model.onnx", backend="onnx", providers=["CPUExecutionProvider"], local_files_only=True,
     )

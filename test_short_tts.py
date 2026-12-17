@@ -1,6 +1,9 @@
 import hashlib
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -79,6 +82,68 @@ class ShortTTSTests(unittest.TestCase):
             self.assertEqual(sound._TINY_ROLES[0][0],"M")
             self.assertEqual(sound._TINY_ROLES[2][0],"F")
             self.assertAlmostEqual(float(np.abs(np.load(self.folder/"line-0.npy")).max()),.76,places=6)
+
+
+class TinyBuildTests(unittest.TestCase):
+    def test_default_docker_build_does_not_invoke_optional_commands(self):
+        dockerfile = Path(__file__).with_name("Dockerfile").read_text()
+        self.assertIn("ARG STUDIO_BUILD_TINY_VOCA=0\n", dockerfile)
+        shell = shutil.which("sh")
+        if not shell:
+            self.skipTest("POSIX shell is unavailable")
+        steps = dockerfile.replace("\\\n", " ").splitlines()
+        [command] = [line.removeprefix("RUN ") for line in steps if line.startswith('RUN case "$STUDIO_BUILD_TINY_VOCA"')]
+        self.assertIn("onnxruntime==" + sound.TINY_VOCA_ONNXRUNTIME, command)
+        stub = "pip() { exit 91; }; python() { exit 92; }; uname() { echo x86_64; }; "
+        default = subprocess.run([shell, "-eu", "-c", stub + command], capture_output=True,
+                                 env={**os.environ, "STUDIO_BUILD_TINY_VOCA": "0"})
+        self.assertEqual(default.returncode, 0, default.stderr.decode())
+        opted_in = subprocess.run([shell, "-eu", "-c", stub + command], capture_output=True,
+                                  env={**os.environ, "STUDIO_BUILD_TINY_VOCA": "1"})
+        self.assertEqual(opted_in.returncode, 91)
+
+    def test_explicit_tiny_fails_closed_when_not_built(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch.dict(os.environ, {"STUDIO_TINY_VOCA_DIR": temp}):
+            with self.assertRaisesRegex(ValueError, "STUDIO_BUILD_TINY_VOCA=1"):
+                sound.load_tiny_voca()
+
+    def test_explicit_tiny_rejects_unpinned_onnxruntime(self):
+        tiny = SimpleNamespace(__version__=sound.TINY_VOCA_VERSION)
+        unpinned = SimpleNamespace(__version__="other")
+        with patch("sound.check_tiny_voca_files"), \
+             patch.dict(sys.modules, {"onnxruntime": unpinned, "tiny_voca_ru": tiny}):
+            with self.assertRaisesRegex(ValueError, "onnxruntime==" + sound.TINY_VOCA_ONNXRUNTIME):
+                sound.load_tiny_voca()
+
+
+@unittest.skipUnless(os.environ.get("STUDIO_TEST_REAL_TINY_VOCA") == "1",
+                     "Optional test: use pinned local model; no automatic download")
+class RealTinySmokeTests(unittest.TestCase):
+    def test_pinned_cloud_cpu_voices_generate_real_samples(self):
+        import onnxruntime as ort
+
+        real = ort.InferenceSession
+        def single_cpu(path_or_bytes, sess_options=None, *args, **kwargs):
+            options = sess_options or ort.SessionOptions()
+            options.enable_cpu_mem_arena = False
+            options.enable_mem_pattern = False
+            options.intra_op_num_threads = 1
+            options.inter_op_num_threads = 1
+            return real(path_or_bytes, options, *args, **kwargs)
+
+        with patch.object(ort, "InferenceSession", side_effect=single_cpu):
+            model = sound.load_tiny_voca()
+        line = "Дверь закрыта, а ключ остался дома."
+        a = sound.synthesize_tiny_cue(model, line, 0, 0)
+        b = sound.synthesize_tiny_cue(model, line, 0, 2)
+        for audio in (a, b):
+            self.assertEqual(audio.dtype, np.float32)
+            self.assertTrue(np.isfinite(audio).all())
+            self.assertGreater(len(audio), sound.RATE)
+            self.assertLess(float(np.max(abs(audio))), 1.01)
+            self.assertGreater(float(np.max(abs(audio))), .1)
+        self.assertFalse(np.array_equal(a,b))
 
 
 if __name__ == "__main__":
