@@ -8,21 +8,27 @@ function el(tag,body,cls=''){
 function link(title,url){
   const n=el('a',title+' ↗');n.href=url;n.target='_blank';n.rel='noopener';return n;
 }
+const slotLabels={ready:'Сценарий принят для сборки',empty:'Нет идеи',no_script:'Нет полного сценария',
+  no_source:'Нет разбора источника',unreviewed:'Нет редакционной проверки',format:'Не тот формат',
+  storyboard:'Раскадровка не совпадает с репликами',length:'Длина текста вне допуска',invalid:'Неверные данные слота'};
 let data;
 function plan(){
   const selected=data.days.find(d=>d.day===$('day').value);
   const rows=selected?.items||[];
-  const ready=rows.filter(r=>r.reviewed&&r.script);
-  const features=ready.filter(r=>r.format!=='Shorts').length;
-  $('count').textContent=(ready.length-features)+' Shorts · '+features+' длинных';
-  $('planLabel').textContent='ГОТОВО К СБОРКЕ · '+date(selected.day+'T08:00:00Z',false);
-  if(selected.day>='2026-12-15'&&ready.length<7)$('count').textContent+=' ('+ready.length+'/7)';
+  const slots=selected?.renderSlots||[],ready=slots.filter(s=>s.state==='ready');
+  $('count').textContent=slots.length?ready.length+' из '+slots.length:'Нет проверки';
+  $('planLabel').textContent='СЦЕНАРИИ ДЛЯ СБОРКИ'+(selected?' · '+date(selected.day+'T08:00:00Z',false):'');
+  const list=$('slotStatus');list.replaceChildren();
+  if(!slots.length)list.append(el('p','Для этой даты нет проверки входных данных рендера.'));
+  for(const s of [...slots].sort((a,b)=>a.time.localeCompare(b.time))){
+    list.append(el('li',s.time+' МСК · '+s.format+' · '+(slotLabels[s.state]||'Нет проверки')));
+  }
   $('ideas').replaceChildren();
   if(!rows.length)$('ideas').append(el('p','Пока нет выпусков с подтверждённым источником. Видео без разбора сюда не попадают.'));
   for(const item of [...rows].sort((a,b)=>a.time.localeCompare(b.time))){
     const card=el('details',''),top=el('summary',''),slot=el('div',''),name=el('div',''),beats=el('ol','');
     slot.append(el('time',item.time),el('span',item.format));
-    name.append(el('b',item.title),el('time',item.location+' · '+(item.reviewed&&item.script?'Сценарий готов':'Идея')));
+    name.append(el('b',item.title),el('time',item.location+' · '+(slotLabels[slots.find(s=>s.id===item.id)?.state]||'Без проверки')));
     top.append(slot,name);
     item.beats.forEach(b=>beats.append(el('li',b)));
     card.append(top,el('span',item.series||item.topic),beats);
@@ -98,14 +104,12 @@ async function status(){
  $('update').textContent='План обновлён '+date(d.updated)+' МСК';
  const stale=Date.now()-Date.parse(d.updated)>13*3600000;
  $('flags').replaceChildren(el('span',stale?'План устарел':'План собран',stale?'warn':''),el('span',d.feedOK&&d.posts.length?'Есть видео в ленте':'Публикации не подтверждены','warn'));
- const today=d.days.find(day=>day.day===d.today);
- $('count').textContent=today?today.items.filter(r=>r.reviewed&&r.script).length+' из 7 готовы к сборке':'Нет плана';
  $('day').replaceChildren();
  for(const entry of [...d.days].reverse()){
    const opt=el('option',date(entry.day+'T08:00:00Z',false)+(entry.day===d.today?' • сегодня':entry.day>d.today?(Date.parse(entry.day)-Date.parse(d.today)>86400000?' • через два дня':' • завтра'):''));
    opt.value=entry.day;$('day').append(opt);
  }
- $('day').value=d.days.some(x=>x.day===keep)?keep:(d.days.find(x=>x.day>d.today&&x.items.length)||[...d.days].reverse().find(x=>x.items.length)||d.days.at(-1)).day;
+ $('day').value=d.days.some(x=>x.day===keep)?keep:(d.days.find(x=>x.day>d.today)||[...d.days].reverse().find(x=>x.items.length)||d.days.at(-1)).day;
  plan();
  growth(d);
  $('total').textContent=d.feedOK?d.posts.length+' видео':'Нет связи';
@@ -157,6 +161,7 @@ async function renderStatus(slot){
   const today=data?.days.find(x=>x.day===day);
   box.replaceChildren(el('p',day+' · день выпуска по Москве'));
   if(!today){box.append(el('p','Нет плана на текущую дату'));return;}
+  if(!today.items.length)box.append(el('p','В плане на этот день пока нет идей для сборки.'));
   for(const row of today.items){
     const i=Number(row.id.split('-').at(-1));
     const id=day+'-'+i, state=jobs[id], target=cloud+'/'+id+'/';
@@ -168,11 +173,11 @@ async function renderStatus(slot){
     }else if(state){
       if(errors[id])box.append(el('span',errors[id],'bad'));
       box.append(el('span',({queued:'В очереди',voice:'Озвучка',movie:'Анимация',failed:'Ошибка сборки'})[state]||state));
-    }else if(published){continue;}else if(row.script&&row.reviewed){
+    }else if(published){continue;}else if(today.renderSlots?.some(s=>s.id===row.id&&s.state==='ready')){
       const b=el('button','Собрать '+(row.format+' · '+row.time));
       b.disabled=Object.values(jobs).some(x=>['movie','voice','queued'].includes(x));
       b.onclick=()=>renderStatus(i);box.append(b);
-    }else box.append(el('span','Нужен полный сценарий'));
+    }else box.append(el('span',slotLabels[today.renderSlots?.find(s=>s.id===row.id)?.state]||'Нет проверки сценария'));
   }
   if(Object.values(jobs).some(x=>['movie','voice','queued'].includes(x))) {
     clearTimeout(renderStatus.timer); renderStatus.timer=setTimeout(()=>renderStatus(),18000);
