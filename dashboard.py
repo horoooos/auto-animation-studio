@@ -260,6 +260,50 @@ def observations(posts,now,path=Path("editions/audience.json")):
     return list(archive.values())
 
 
+def render_slots(edition):
+    """Public input readiness, not a render result, a QA approval, or an upload."""
+    from cloud import script
+    from editor import LONG, TIMES
+
+    day = edition["day"]
+    # cloud.run only accepts editions from the seven-slot production calendar.
+    if day < "2026-12-15":
+        return []
+    rows = edition["items"]
+    slots = []
+    for i, time in enumerate(TIMES):
+        key = f"{day}-{i}"
+        row = rows[i] if i < len(rows) else None
+        if row is None:
+            state = "empty"
+        elif not isinstance(row, dict) or row.get("id") != key:
+            # Render selects by array position, then verifies this exact ID.
+            state = "invalid"
+        elif row.get("pending") and not row.get("title") and not row.get("script"):
+            state = "empty"
+        else:
+            try:
+                script(row, i)
+            except ValueError as exc:
+                if str(exc) == "Unreviewed":
+                    if not row.get("script"):
+                        state = "no_script"
+                    elif not isinstance(row.get("source"), dict) or not row["source"].get("analysis"):
+                        state = "no_source"
+                    else:
+                        state = "unreviewed"
+                else:
+                    state = {"Format": "format", "Storyboard": "storyboard",
+                             "Script length": "length"}.get(str(exc), "invalid")
+            except (AttributeError, KeyError, TypeError):
+                state = "invalid"
+            else:
+                state = "ready"
+        slots.append({"id": key, "time": time,
+                      "format": "7–10 мин" if i in LONG else "Shorts", "state": state})
+    return slots
+
+
 def build(now):
     from editor import issue_history, metadata
     from identity import brand, cover
@@ -290,6 +334,7 @@ def build(now):
     days = issue_history(today, [{"day": str(START), "items": premiere}],posts=normalized)
     root = Path("web")
     for d in days:
+        d["renderSlots"] = render_slots(d)  # Keep empty slots visible before filtering idea cards.
         d["items"]=[r for r in d["items"] if not r.get("pending")]
         for row in d["items"]:
             row.pop("draft",None)
