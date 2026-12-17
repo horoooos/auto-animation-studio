@@ -9,7 +9,7 @@ function link(title,url){
   const n=el('a',title+' ↗');n.href=url;n.target='_blank';n.rel='noopener';return n;
 }
 const slotLabels={ready:'Сценарий принят для сборки',empty:'Нет идеи',no_script:'Нет полного сценария',
-  no_source:'Нет разбора источника',awaiting_editor:'Черновик ждёт независимой проверки',unreviewed:'Нет редакционной проверки',format:'Не тот формат',
+  no_source:'Нет разбора источника',awaiting_editor:'Черновик ждёт независимой проверки',unreviewed:'Нет редакционной проверки',archive_only:'Рендер разрешён только точному архиву',format:'Не тот формат',
   storyboard:'Раскадровка не совпадает с репликами',length:'Длина текста вне допуска',invalid:'Неверные данные слота'};
 let data;
 function plan(){
@@ -159,9 +159,10 @@ async function renderStatus(slot){
   if(Number.isInteger(slot))await fetch(cloud+'/build/'+slot,{method:'POST'});
   const res=await fetch(cloud+'/',{cache:'no-store'});
   if(!res.ok)throw Error();
-  const {day,jobs,errors={}}=await res.json();
+  const {day,jobs,errors={},renderScope}=await res.json();
   const today=data?.days.find(x=>x.day===day);
   box.replaceChildren(el('p',day+' · день выпуска по Москве'));
+  if(renderScope==='immutable_archive_only')box.append(el('p','Сборка доступна только проверенным архивным входным данным. Готовый файл не означает допуск к публикации.'));
   if(!today){box.append(el('p','Нет плана на текущую дату'));return;}
   if(!today.items.length)box.append(el('p','В плане на этот день пока нет идей для сборки.'));
   for(const row of today.items){

@@ -288,13 +288,13 @@ def render_slots(edition):
             try:
                 script(row, i)
             except ValueError as exc:
-                if str(exc) == "Unreviewed":
+                if str(exc) in ("Unreviewed", "Archive input required"):
                     if not row.get("script"):
                         state = "no_script"
                     elif not isinstance(row.get("source"), dict) or not row["source"].get("analysis"):
                         state = "no_source"
                     else:
-                        state = "unreviewed"
+                        state = "archive_only" if str(exc) == "Archive input required" else "unreviewed"
                 else:
                     state = {"Format": "format", "Storyboard": "storyboard",
                              "Script length": "length"}.get(str(exc), "invalid")

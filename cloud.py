@@ -1,5 +1,6 @@
 """Only the current production day, starting at 23:00 MSK. No client-supplied scripts or URLs."""
 import json, os, re, sys, threading, subprocess, urllib.request, shutil
+from hashlib import file_digest
 from datetime import datetime, timezone, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,7 +11,8 @@ lock = threading.Lock()
 jobs = {}
 attempts = {}
 errors = {}
-from editor import EDITORIAL_MODE, LONG, TIMES, narrative_approved
+receipts = {}
+from editor import ARCHIVE_RENDER_DIGESTS, LONG, TIMES, archive_render_digest, archived_render_input
 
 
 def today():
@@ -18,12 +20,12 @@ def today():
 
 
 def script(row, slot):
-    if slot not in range(len(TIMES)) or row["format"] != ("7–10 мин" if slot in LONG else "Shorts"):
+    if (not isinstance(row,dict) or type(slot) is not int or not 0<=slot<len(TIMES)
+            or row.get("format") != ("7–10 мин" if slot in LONG else "Shorts")):
         raise ValueError("Format")
-    if row.get("reviewed") is not True or not row.get("source",{}).get("analysis") or not row.get("script"):
-        raise ValueError("Unreviewed")
-    if row["source"].get("mode")==EDITORIAL_MODE and not narrative_approved(row):
-        raise ValueError("Unreviewed")
+    # Content fields, including source.mode and review flags, are not authority.
+    if not archived_render_input(row,slot):
+        raise ValueError("Archive input required")
     lines=row["script"]
     if row.get("shots") and len(lines)!=len(row["shots"]):
         raise ValueError("Storyboard")
@@ -52,12 +54,15 @@ def movie(folder, slot):
     RATE=22050
     from math import sin, cos
     row = json.loads((folder/"info.json").read_text())
+    approved_lines = script(row,slot)
+    cues = json.loads((folder/"cues.json").read_text())
+    if [(cue[2],cue[3]) for cue in cues] != approved_lines:
+        raise ValueError("Cue/script mismatch")
     identity.cover(dict(row, cover="cover.png"), folder)
     if slot in LONG:
         for index in (1,2):
             identity.cover(dict(row,cover=f"cover{index}.png",variant=index),folder)
     voice = np.load(folder/"voice.npy", mmap_mode="r")
-    cues = json.loads((folder/"cues.json").read_text())
     duration = len(voice)/RATE
     wide = slot in LONG
     if not (420 <= duration <= 600 if wide else 20 <= duration <= 60):
@@ -189,28 +194,69 @@ def movie(folder, slot):
     (folder/"duration").write_text(str(round(duration,2)))
 
 
+def render_receipt(folder,row,slot):
+    """Machine integrity only; this never grants editorial release approval."""
+    approved_lines = script(row,slot)
+    stored_row = json.loads((folder/"info.json").read_text())
+    stored_cues = json.loads((folder/"cues.json").read_text())
+    if not archived_render_input(stored_row,slot) or [(cue[2],cue[3]) for cue in stored_cues] != approved_lines:
+        raise ValueError("Render artifacts do not match archive input")
+    files = ("episode.mp4","cues.json","captions.srt","cover.png","info.json","duration")
+    hashes = {}
+    for name in (*files,"cover1.png","cover2.png"):
+        path = folder/name
+        if name not in files and not path.is_file():
+            continue
+        with path.open("rb") as f:
+            if os.fstat(f.fileno()).st_size <= 0:
+                raise ValueError("Empty render artifact")
+            hashes[name] = file_digest(f,"sha256").hexdigest()
+    return dict(archiveInputSha256=archive_render_digest(row,slot), artifacts=hashes,
+                independentReleaseReview=False)
+
+
+def ready_archive(key):
+    receipt = receipts.get(key)
+    expected = ARCHIVE_RENDER_DIGESTS.get(key)
+    return (receipt if jobs.get(key)=="ready" and expected is not None
+            and receipt is not None and receipt.get("archiveInputSha256")==expected else None)
+
+
+def verify_artifact(handle, digest):
+    matches = isinstance(digest,str) and file_digest(handle,"sha256").hexdigest()==digest
+    if matches:
+        handle.seek(0)
+    return matches
+
+
 def run(key,slot):
     folder=ROOT/key
     try:
-        for old in list(jobs):
-            if old[:10]<key[:10] and re.fullmatch(r"\d{4}-\d\d-\d\d-[0-6]",old):
-                jobs.pop(old,None)
-                shutil.rmtree(ROOT/old,ignore_errors=True)
-        folder.mkdir(parents=True,exist_ok=True)
+        # Validate before reading or cleaning any local render files.
+        if key not in ARCHIVE_RENDER_DIGESTS:
+            raise ValueError("Archive input required")
         with urllib.request.urlopen(URL+key[:10]+".json",timeout=25) as f:
             data=json.load(f)
         row=data["items"][slot]
-        if data["day"]!=key[:10] or row["id"]!=key or key[:10]<'2026-12-15':
+        if data["day"]!=key[:10] or row["id"]!=key:
             raise ValueError("Invalid day")
         script(row,slot)
+        for old in list(jobs):
+            if old[:10]<key[:10] and re.fullmatch(r"\d{4}-\d\d-\d\d-[0-6]",old):
+                jobs.pop(old,None)
+                receipts.pop(old,None)
+                shutil.rmtree(ROOT/old,ignore_errors=True)
+        folder.mkdir(parents=True,exist_ok=True)
         (folder/"info.json").write_text(json.dumps(row,ensure_ascii=False))
         for phase in ("voice","movie"):
             jobs[key]=phase
             subprocess.run([sys.executable,__file__,phase,key,str(slot)],check=True,timeout=7200)
+        receipts[key]=render_receipt(folder,row,slot)
         jobs[key]="ready"
     except Exception as e:
         print(key,repr(e),flush=True)
-        errors[key]=jobs[key]+" · "+type(e).__name__
+        receipts.pop(key,None)
+        errors[key]=jobs.get(key,"queued")+" · "+type(e).__name__
         jobs[key]="failed"
     finally:
         for tmp in folder.glob("line-*.npy"):
@@ -236,29 +282,46 @@ class Handler(BaseHTTPRequestHandler):
         if not m:
             return self.send({},404)
         key=today()+"-"+m[1]
+        if key not in ARCHIVE_RENDER_DIGESTS:
+            return self.send({"state":"blocked","reason":"archive_only"},409)
         if (jobs.get(key) and (jobs[key]!="failed" or attempts.get(key,0)>=2)) or not lock.acquire(False):
             return self.send({"state":jobs.get(key,"busy")})
         attempts[key]=attempts.get(key,0)+1
         errors.pop(key,None)
+        receipts.pop(key,None)
         jobs[key]="queued"
         threading.Thread(target=run,args=(key,int(m[1])),daemon=True).start()
         self.send({"state":"queued"},202)
 
     def do_GET(self):
         if self.path=="/":
-            return self.send({"day":today(),"jobs":jobs,"slots":len(TIMES),"errors":errors,
+            states = {k:v for k,v in jobs.items() if v!="ready" or ready_archive(k)}
+            return self.send({"day":today(),"jobs":states,"slots":len(TIMES),"errors":errors,
+                              "renderScope":"immutable_archive_only",
                               "output":{"shorts":"1080x1920","long":"1920x1080","maxBytes":UPLOAD_LIMIT},
                               "retryable":[k for k in list(errors) if attempts.get(k,0)<2]})
         m=re.fullmatch(r"/(\d{4}-\d\d-\d\d-[0-6])/(episode\.mp4|cover[12]?\.png|info\.json|duration|captions\.srt)",self.path)
-        if not m or jobs.get(m[1])!="ready":
+        if not m:
+            return self.send({},404)
+        receipt=ready_archive(m[1])
+        digest=receipt["artifacts"].get(m[2]) if receipt else None
+        if not digest:
             return self.send({},404)
         path=ROOT/m[1]/m[2]
-        if not path.is_file(): return self.send({},404)
-        self.send_response(200)
-        self.send_header("Content-Type",{"mp4":"video/mp4","png":"image/png","json":"application/json"}.get(path.suffix[1:],"text/plain; charset=utf-8"))
-        self.send_header("Content-Length",str(path.stat().st_size))
-        self.end_headers()
-        with path.open("rb") as f:
+        try:
+            if path.resolve().parent != (ROOT/m[1]).resolve():
+                return self.send({},404)
+            f=path.open("rb")
+        except OSError:
+            return self.send({},404)
+        with f:
+            if not verify_artifact(f,digest):
+                return self.send({},404)
+            self.send_response(200)
+            self.send_header("Content-Type",{"mp4":"video/mp4","png":"image/png","json":"application/json"}.get(path.suffix[1:],"text/plain; charset=utf-8"))
+            self.send_header("Content-Length",str(os.fstat(f.fileno()).st_size))
+            self.send_header("X-Render-SHA256",digest)
+            self.end_headers()
             shutil.copyfileobj(f,self.wfile)
 
 
