@@ -197,11 +197,11 @@ def portrait_cover(row):
     elif row.get("scene")=="jump":
         a.subject("globe",0,0,.4,1,1,"")
         for x,y in [(-82,-82),(0,-114),(82,-82)]:
-            a.dot(x,y-16,9,W)
-            a.line(x,y,x,y+22,10,W)
+            a.dot(x,y-16,9,a.W)
+            a.line(x,y,x,y+22,10,a.W)
             for d in (-1,1):
-                a.line(x,y+5,x+15*d,y-9,6,W)
-                a.line(x,y+20,x+12*d,y+33,7,W)
+                a.line(x,y+5,x+15*d,y-9,6,a.W)
+                a.line(x,y+20,x+12*d,y+33,7,a.W)
         for d in (-1,1):
             for j in range(3):a.line(d*130,-30+j*25,d*177,-53+j*46,7,a.A)
     elif shot=="dust":
@@ -244,3 +244,4 @@ def portrait_cover(row):
     a.c.restore()
     a.hero(224,738,2.14,1.18,.88,True,False,"panic")
     a.headline(row["hook"].upper(),264,843,478,61)
+

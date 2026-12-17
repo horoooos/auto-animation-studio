@@ -78,6 +78,27 @@ class CalendarTests(unittest.TestCase):
         m.create_chat_completion.return_value={"choices":[{"message":{"content":'{"reason":"Звонок пропал без объяснения после включения громкости","verdict":"БРАК"}'}}]}
         self.assertFalse(review(m,"Часы",["Макс включил звук."],123))
 
+    def test_archived_jump_shorts_cover(self):
+        import json
+        import struct
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from identity import cover
+
+        archive = Path(__file__).parent / "editions" / "2026-12-15.json"
+        items = json.loads(archive.read_text(encoding="utf-8"))["items"]
+        row = next(item for item in items if item["id"] == "2026-12-15-1")
+        self.assertEqual((row["format"], row["scene"]), ("Shorts", "jump"))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cover(row, root)
+            with (root / row["cover"]).open("rb") as png:
+                header = png.read(24)
+            self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(header[12:16], b"IHDR")
+            self.assertEqual(struct.unpack(">II", header[16:24]), (1080, 1920))
+
     def test_story_frames(self):
         import art
         for scene in ("basket","jump"):
@@ -246,3 +267,4 @@ class PublishingTests(unittest.TestCase):
         self.assertEqual(len(data["trends"]),2)
         self.assertEqual(len(data["videos"]),1)
         self.assertEqual(data["videos"][0]["visual"],"mask")
+
