@@ -13,8 +13,8 @@ def stamp(t):
 
 def spoken_ru(line):
     """Accent only the speech track. Keep screen text and captions intact."""
-    line = re.sub(r"\s+[—–]\s+", ", ", line.strip()).replace("…", ".")
-    line = re.sub(r"([!?.])\1+", r"\1", line)
+    line = re.sub(r"\.{3,}|…+", "…", line.strip())
+    line = re.sub(r"[!?]{2,}", lambda m: "?" if "?" in m[0] else "!", line)
     for pattern, word in (
         (r"(?<![Дд]ве )(?<![Тт]ри )(?<![Чч]етыре )Луны", "Луны́"),
         (r"(?:от|до|вокруг|поверхности|размер|радиус|масса|центр|центра|с) Земли", "Земли́"),
@@ -36,43 +36,100 @@ def spoken_ru(line):
     return line
 
 
-def phrases(text):
-    """Bound synthesis memory while keeping each subtitle cue intact."""
-    while len(text)>78:
-        cuts=[m.end() for m in re.finditer(r"[.!?…,;:]\s+",text[:79]) if m.end()>=24]
-        if not cuts:
+_CLOSERS = '»”"’)]'
+_BREAK = re.compile(r'([.!?…])[»”"’)\]]*\s+(?=\S)|\s+[—–]\s+(?=\S)')
+_ABBR = re.compile(r"\b(?:[a-zа-яё]|им|рис|стр|см|км|мм|руб|мин|сек|тыс|млн|млрд|проф|акад)\.$", re.I)
+_PAUSE = {".": .16, "!": .14, "?": .20, "…": .23, "—": .15, ",": .08, ";": .11, ":": .11}
+
+
+def _speech_parts(text, final_gap):
+    # Keep short thoughts (including commas) in one Piper invocation. Only
+    # break long ones on clauses, with a whitespace fallback for lengthy cues.
+    while len(text) > 132:
+        cuts = [m for m in re.finditer(r"([,;:])\s+", text[:133])
+                if 38 <= m.end() <= len(text) - 22]
+        if cuts:
+            cut = cuts[-1]
+            gap = _PAUSE[cut[1]]
+        elif len(text) > 190 and (cuts := list(re.finditer(r"\s+", text[65:133]))):
+            cut = cuts[-1]
+            end = 65 + cut.end()
+            yield text[:end].rstrip(), .065
+            text = text[end:].lstrip()
+            continue
+        else:
             break
-        cut=cuts[-1]
-        yield text[:cut].strip()
-        text=text[cut:].lstrip()
+        yield text[:cut.end()].rstrip(), gap
+        text = text[cut.end():].lstrip()
     if text:
-        yield text
+        yield text, final_gap
+
+
+def phrases(text):
+    """Split at Russian thought boundaries, returning (speech, pause after)."""
+    start = 0
+    for boundary in _BREAK.finditer(text):
+        mark = boundary[1] or "—"
+        # A dot in a decimal does not match _BREAK, and a common abbreviation
+        # or initial should not force an extra manual sentence boundary.
+        if mark == "." and _ABBR.search(text[:boundary.end(1)]):
+            continue
+        part = re.sub(r"^[—–]\s+", "", text[start:boundary.end()].strip())
+        if part:
+            yield from _speech_parts(part, _PAUSE[mark])
+        start = boundary.end()
+    yield from _speech_parts(re.sub(r"^[—–]\s+", "", text[start:].strip()), 0)
+
+
+def join_speech(parts):
+    """Join Piper chunks without time-warping voiced samples or stacking pads."""
+    voiced = []
+    for samples, gap_before in parts:
+        active = np.flatnonzero(np.abs(samples) > .0015)
+        if active.size:
+            voiced.append((samples, int(active[0]), int(active[-1])+1, gap_before))
+    if not voiced:
+        raise ValueError("Silent synthesis")
+    out, previous_tail = [], 0
+    for i, (samples, first, last, gap) in enumerate(voiced):
+        start = max(0, first - round(RATE * (.04 if not i else .018)))
+        stop = min(len(samples), last + round(RATE * (.08 if i == len(voiced)-1 else .03)))
+        if i:
+            silence = max(0, round(RATE*gap) - previous_tail - (first-start))
+            out.append(np.zeros(silence, dtype="float32"))
+        out.append(samples[start:stop])
+        previous_tail = stop-last
+    return np.concatenate(out)
+
+
+def synthesize_cue(model, line, pace, who):
+    from piper_tts import SynthesisConfig
+
+    def chunks():
+        gap_before = 0
+        for phrase, gap_after in phrases(spoken_ru(line)):
+            end = phrase.rstrip(_CLOSERS)
+            excited = end.endswith("!")
+            length = .96 if excited else 1.035 if end.endswith("?") else 1.
+            if len(phrase.split()) < 5:
+                length *= 1.025
+            config = SynthesisConfig(length_scale=pace*length, noise_scale=.68 if excited else .61,
+                                     noise_w_scale=.72 if who==2 else .77)
+            for audio in model.synthesize(phrase, config):
+                yield audio.audio_float_array, gap_before
+                gap_before = .14  # A further sentence detected by Piper itself.
+            gap_before = gap_after
+    return join_speech(chunks())
 
 
 def speaker(lines,folder,pace,who):
-    from piper_tts import PiperVoice, SynthesisConfig
+    from piper_tts import PiperVoice
     name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
     model=PiperVoice.load(f"voices/ru_RU-{name}-medium.onnx")
     for i,(person,line) in enumerate(lines):
         if person!=who:
             continue
-        chunks=[]
-        # Pace the reply, reveal and short questions separately. Keep the speaker's natural pitch.
-        for phrase in phrases(spoken_ru(line)):
-            excited=phrase.endswith("!")
-            speed=.96 if excited else 1.035 if phrase.endswith("?") else 1.
-            if len(phrase.split())<5:speed*=1.025
-            config=SynthesisConfig(length_scale=pace*speed,noise_scale=.68 if excited else .61,
-                                   noise_w_scale=.72 if who==2 else .77)
-            for audio in model.synthesize(phrase,config):
-                if chunks:
-                    chunks.append(np.zeros(int(.095*RATE),dtype="float32"))
-                chunks.append(audio.audio_float_array)
-        x=np.concatenate(chunks)
-        active=np.flatnonzero(abs(x)>.012)
-        if not len(active):
-            raise ValueError(f"Silent line {i}")
-        x=x[max(0,active[0]-900):active[-1]+1800]
+        x=synthesize_cue(model,line,pace,who)
         np.save(folder/f"line-{i}.npy",(x*(.76/np.max(abs(x)))).astype("float32"))
         print("Speech",i+1,len(lines),flush=True)
 
