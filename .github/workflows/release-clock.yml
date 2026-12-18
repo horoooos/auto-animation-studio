@@ -2,8 +2,8 @@ name: Studio release clock
 on:
   workflow_dispatch:
   schedule:
-    - cron: '11 1-23/2 * * *'
-    - cron: '13 2,6,10,14,18,22 * * *'
+    - cron: '47 0-22/2 * * *'
+    - cron: '49 1,5,9,13,17,21 * * *'
 permissions: {}
 concurrency:
   group: studio-release-clock-v2
@@ -19,9 +19,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          read -r h m < <(TZ=Europe/Moscow date '+%H %M')
-          if (( 10#$h % 2 == 0 && 10#$m >= 11 && 10#$m < 21 )); then kind=short
-          elif (( 10#$h % 4 == 1 && 10#$m >= 13 && 10#$m < 23 )); then kind=feature
+          read -r h m s < <(TZ=Europe/Moscow date '+%H %M %S')
+          if (( ( (10#$h % 2 == 1 && 10#$m >= 47) || (10#$h % 2 == 0 && (10#$m < 1 || (10#$m == 1 && 10#$s == 0))) ) )); then kind=short
+          elif (( ( (10#$h % 4 == 0 && 10#$m >= 49) || (10#$h % 4 == 1 && (10#$m < 3 || (10#$m == 3 && 10#$s == 0))) ) )); then kind=feature
           else echo "No current window."; exit 0; fi
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "Validated window: $kind. Private publisher is not enabled."
