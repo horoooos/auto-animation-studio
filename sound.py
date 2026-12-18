@@ -1,5 +1,9 @@
+import hashlib
+import json
+import os
 import re
 import wave
+from pathlib import Path
 
 import numpy as np
 
@@ -122,14 +126,162 @@ def synthesize_cue(model, line, pace, who):
     return join_speech(chunks())
 
 
-def speaker(lines,folder,pace,who):
-    from piper_tts import PiperVoice
-    name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
-    model=PiperVoice.load(f"voices/ru_RU-{name}-medium.onnx")
+# Only the explicit Shorts opt-in uses this pinned synthetic Russian voice set.
+TINY_VOCA_VERSION = "0.2.3"
+TINY_VOCA_ONNXRUNTIME = "1.32.0"
+TINY_VOCA_REVISION = "406538817cc365e55b6571c12b81ca74e4cb878c"
+TINY_VOCA_FILES = {
+    "model.onnx": (21398935, "52427c7cba5cd0ae92634d93fd52ed7fb42935617bb3393f0d89a9d069210f42"),
+    "model.json": (928, "7d2e5e81352cc4bf84dad569dc52ce5d1e444e3010685564bdb68b38c68d5ee7"),
+}
+# egnch/tiny-voca-ru (Apache-2.0); training data egnch/tiny-voca-ru-dataset (CC BY 4.0).
+TINY_VOCA_SOURCE = "https://huggingface.co/egnch/tiny-voca-ru/resolve/" + TINY_VOCA_REVISION + "/"
+TINY_VOCA_NOTICES = {
+    "LICENSE": (11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+    "NOTICE": (1167, "b4aa174906ece3851ad63e42f219e00ea289a30ffc37b8d11b812de15b60e3dd"),
+}
+TINY_VOCA_DIR = Path("voices/tiny-voca/onnx")
+_TINY_ROLES = (("M", -.014), ("M", -.042), ("F", .012), ("M", .034), ("M", -.014), ("M", .034))
+
+
+def short_tts_backend(folder, *, archive=False):
+    """Only trusted, validated cloud episode metadata can opt into this backend."""
+    if archive:
+        return "piper"
+    choice = os.environ.get("STUDIO_SHORT_TTS", "piper")
+    if choice == "piper":
+        return choice
+    if choice != "tiny-voca-ru":
+        raise ValueError("STUDIO_SHORT_TTS must be piper or tiny-voca-ru")
+    episode_format = json.loads((folder / "info.json").read_text(encoding="utf-8")).get("format")
+    if episode_format == "Shorts":
+        return choice
+    if episode_format == "7–10 мин":
+        return "piper"  # Tiny is explicitly not enabled for features.
+    raise ValueError("Unknown format for the configured Shorts voice")
+
+
+def check_tiny_voca_files(folder):
+    for name, (size, sha) in TINY_VOCA_FILES.items():
+        path = folder / name
+        if not path.is_file() or path.stat().st_size != size:
+            raise ValueError(f"Tiny Voca artifact {name} is unavailable or has the wrong size")
+        with path.open("rb") as file:
+            if hashlib.file_digest(file, "sha256").hexdigest() != sha:
+                raise ValueError(f"Tiny Voca artifact {name} failed its SHA-256 check")
+
+
+def install_tiny_voca(folder=TINY_VOCA_DIR):
+    """Build-time only. Inference uses checked files and never calls a network endpoint."""
+    import urllib.request
+
+    folder.mkdir(parents=True, exist_ok=True)
+    artifacts = {"onnx/" + name: specs for name, specs in TINY_VOCA_FILES.items()} | TINY_VOCA_NOTICES
+    for remote, (size, sha) in artifacts.items():
+        name = remote.rsplit("/", 1)[-1]
+        part = folder / (name + ".part")
+        try:
+            sha256 = hashlib.sha256()
+            written = 0
+            with urllib.request.urlopen(TINY_VOCA_SOURCE + remote, timeout=60) as response, part.open("wb") as file:
+                while data := response.read(1024 * 1024):
+                    written += len(data)
+                    if written > size:
+                        raise ValueError(f"Tiny Voca download {name} exceeded its pinned size")
+                    file.write(data)
+                    sha256.update(data)
+            if written != size or sha256.hexdigest() != sha:
+                raise ValueError(f"Tiny Voca download {name} did not match the pinned artifact")
+            part.replace(folder / name)
+        finally:
+            part.unlink(missing_ok=True)
+    check_tiny_voca_files(folder)
+
+
+def load_tiny_voca():
+    folder = Path(os.environ.get("STUDIO_TINY_VOCA_DIR", str(TINY_VOCA_DIR)))
+    try:
+        check_tiny_voca_files(folder)
+    except ValueError as exc:
+        raise ValueError(f"{exc}; Tiny Voca assets require STUDIO_BUILD_TINY_VOCA=1") from exc
+    try:
+        import onnxruntime
+        import tiny_voca_ru
+    except ImportError as exc:
+        raise ValueError("Tiny Voca runtime not staged; build with STUDIO_BUILD_TINY_VOCA=1") from exc
+    if tiny_voca_ru.__version__ != TINY_VOCA_VERSION:
+        raise ValueError("Tiny Voca package version mismatch")
+    if onnxruntime.__version__ != TINY_VOCA_ONNXRUNTIME:
+        raise ValueError("Tiny Voca requires pinned x86_64 CPU onnxruntime==" + TINY_VOCA_ONNXRUNTIME)
+    model = tiny_voca_ru.Synthesizer.from_pretrained(
+        folder / "model.onnx", backend="onnx", providers=["CPUExecutionProvider"], local_files_only=True,
+    )
+    if model.sample_rate != 24000 or set(model.voices) != {"M", "F"}:
+        raise ValueError("Tiny Voca model metadata mismatch")
+    return model
+
+
+def tiny_voice_text(line):
+    """Pronunciation-only hints; do not modify the line used for subtitles."""
+    from unicodedata import normalize
+
+    spoken = re.sub(r"([аеёиоуыэюяАЕЁИОУЫЭЮЯ])\u0301", r"+\1", normalize("NFC", line))
+    for pattern, replacement in (
+        (r"\b([Пп]отян)улся\b", r"\1+улся"),
+        (r"\b([Кк]) двери\b", r"\1 дв+ери"),
+        (r"\b([Чч]емод)ан\b", r"\1+ан"),
+        (r"\b([Пп])ервым\b", r"\1+ервым"),
+    ):
+        spoken = re.sub(pattern, replacement, spoken)
+    return spoken
+
+
+def synthesize_tiny_cue(model, line, index, who):
+    import imageio_ffmpeg as ff
+    import subprocess
+
+    voice, pitch = _TINY_ROLES[who]
+    take = model.synthesize(
+        tiny_voice_text(line), voice=voice, speed=1.07 if index == 0 else .99,
+        pitch_shift=pitch, pitch_range=1.10, stress="lite", seed=698+index,
+    )
+    if take.sample_rate != 24000:
+        raise ValueError("Tiny Voca returned an unexpected sample rate")
+    src = np.asarray(take.audio, dtype="<f4")
+    if src.ndim != 1 or not src.size or not np.isfinite(src).all():
+        raise ValueError("Invalid Tiny Voca audio")
+    converted = subprocess.run(
+        [ff.get_ffmpeg_exe(), "-v", "error", "-f", "f32le", "-ar", "24000", "-ac", "1",
+         "-i", "pipe:0", "-ar", str(RATE), "-c:a", "pcm_f32le", "-f", "f32le", "pipe:1"],
+        input=src.tobytes(), stdout=subprocess.PIPE, check=True,
+    )
+    audio = np.frombuffer(converted.stdout, "<f4")
+    active = np.flatnonzero(np.abs(audio) > .018)
+    if not active.size:
+        raise ValueError("Silent Tiny Voca cue")
+    out = audio[max(0, active[0]-round(.024*RATE)):min(len(audio), active[-1]+1+round(.050*RATE))].copy()
+    fade = min(round(.009*RATE), len(out)//2)
+    if fade:
+        ramp = np.linspace(0, 1, fade, dtype=np.float32)
+        out[:fade] *= ramp
+        out[-fade:] *= ramp[::-1]
+    return out
+
+
+def speaker(lines,folder,pace,who,*,archive=False):
+    backend = short_tts_backend(folder, archive=archive)
+    if backend == "piper":
+        from piper_tts import PiperVoice
+        name=("dmitri","denis","irina","ruslan","dmitri","ruslan")[who]
+        model=PiperVoice.load(f"voices/ru_RU-{name}-medium.onnx")
+    else:
+        model=load_tiny_voca()
+    print("Speech backend",backend,"speaker",who,flush=True)
     for i,(person,line) in enumerate(lines):
         if person!=who:
             continue
-        x=synthesize_cue(model,line,pace,who)
+        x=(synthesize_tiny_cue(model,line,i,who) if backend == "tiny-voca-ru"
+           else synthesize_cue(model,line,pace,who))
         np.save(folder/f"line-{i}.npy",(x*(.76/np.max(abs(x)))).astype("float32"))
         print("Speech",i+1,len(lines),flush=True)
 
@@ -233,5 +385,5 @@ def assemble(lines,folder,experiment=None,shots=()):
 
 def mix(lines,folder,pace):
     for who in (0,1):
-        speaker(lines,folder,pace,who)
+        speaker(lines,folder,pace,who,archive=True)
     return assemble(lines,folder)
