@@ -1,0 +1,30 @@
+name: Studio release clock
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 0-22/2 * * *'
+    - cron: '49 1,5,9,13,17,21 * * *'
+permissions: {}
+concurrency:
+  group: studio-release-clock-v2
+  cancel-in-progress: false
+jobs:
+  clock:
+    if: github.ref == 'refs/heads/main' && github.repository == 'horoooos/auto-animation-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate release window without accessing private media
+        id: window
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r h m s < <(TZ=Europe/Moscow date '+%H %M %S')
+          if (( ( (10#$h % 2 == 1 && 10#$m >= 47) || (10#$h % 2 == 0 && (10#$m < 1 || (10#$m == 1 && 10#$s == 0))) ) )); then kind=short
+          elif (( ( (10#$h % 4 == 0 && 10#$m >= 49) || (10#$h % 4 == 1 && (10#$m < 3 || (10#$m == 3 && 10#$s == 0))) ) )); then kind=feature
+          else echo "No current window."; exit 0; fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "Validated window: $kind. Private publisher is not enabled."
+      - name: Studio clock tick v2
+        if: github.event_name == 'schedule' && github.run_attempt == '1' && steps.window.outputs.kind != ''
+        run: echo "Private consumer must verify this tick. No media or secrets supplied."
