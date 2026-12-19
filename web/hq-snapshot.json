@@ -1,29 +1,65 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-17T19:51:21Z",
+  "checkedAt": "2026-12-19T06:50:20Z",
   "intakeUrl": "https://max-studio-inbox.restedhibiscus1.chatgpt.site",
   "roles": [
     {
-      "title": "Директор студии", "scope": "Координирует производство и проверку перед выпуском.", "director": true,
-      "lastAction": {"state": "merged", "detail": "Принял изменение голосового движка в основной код.", "verifiedAt": "2026-12-17T19:44:09Z",
-        "source": {"label": "Изменение в GitHub", "url": "https://github.com/horoooos/auto-animation-studio/pull/3"}}
+      "title": "Директор студии",
+      "scope": "Координирует производство и проверку перед выпуском.",
+      "director": true,
+      "lastAction": {
+        "state": "merged",
+        "detail": "Принял изменение голосового движка в основной код.",
+        "verifiedAt": "2026-12-17T19:44:09Z",
+        "source": {
+          "label": "Изменение в GitHub",
+          "url": "https://github.com/horoooos/auto-animation-studio/pull/3"
+        }
+      }
     },
     {
-      "title": "Технический директор", "scope": "Панель, очередь и проверки движка.",
-      "lastAction": {"state": "verified", "detail": "Проверил мобильный и десктопный вид штаба в браузере.", "verifiedAt": "2026-12-17T19:51:21Z"}
+      "title": "Технический директор",
+      "scope": "Панель, очередь и проверки движка.",
+      "lastAction": {
+        "state": "verified",
+        "detail": "Проверил: таймер GitHub запускается, но не загружает видео на YouTube.",
+        "verifiedAt": "2026-12-19T06:50:20Z",
+        "source": {
+          "label": "Запуск таймера",
+          "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50426962376"
+        }
+      }
     },
     {
-      "title": "Аналитик канала", "scope": "Открытые публикации и проверяемые показатели.",
-      "lastAction": {"state": "verified", "detail": "Сверил открытые показатели сюжетных Shorts.", "verifiedAt": "2026-12-17T19:39:00Z",
-        "source": {"label": "Публичный пример", "url": "https://www.youtube.com/shorts/2Ly6iqkc4vE"}}
+      "title": "Аналитик канала",
+      "scope": "Открытые публикации и проверяемые показатели.",
+      "lastAction": {
+        "state": "verified",
+        "detail": "Сверил открытые показатели сюжетных Shorts.",
+        "verifiedAt": "2026-12-17T19:39:00Z",
+        "source": {
+          "label": "Публичный пример",
+          "url": "https://www.youtube.com/shorts/2Ly6iqkc4vE"
+        }
+      }
     },
     {
-      "title": "Редактор озвучки", "scope": "Русская речь, паузы и субтитры.",
-      "lastAction": {"state": "verified", "detail": "Подготовил пробы реплик и сверил их таймкоды.", "verifiedAt": "2026-12-17T19:48:49Z"}
+      "title": "Редактор озвучки",
+      "scope": "Русская речь, паузы и субтитры.",
+      "lastAction": {
+        "state": "verified",
+        "detail": "Подготовил пробы реплик и сверил их таймкоды.",
+        "verifiedAt": "2026-12-17T19:48:49Z"
+      }
     },
     {
-      "title": "Сюжетный редактор", "scope": "Темы, сценарии и монтаж длинных выпусков.",
-      "lastAction": {"state": "verified", "detail": "Подготовил и проверил черновой аниматик.", "verifiedAt": "2026-12-17T19:51:21Z"}
+      "title": "Сюжетный редактор",
+      "scope": "Темы, сценарии и монтаж длинных выпусков.",
+      "lastAction": {
+        "state": "verified",
+        "detail": "Подготовил и проверил черновой аниматик.",
+        "verifiedAt": "2026-12-17T19:51:21Z"
+      }
     }
   ],
   "tasks": [
@@ -32,14 +68,30 @@
       "detail": "Движок учитывает границы реплик. Текст субтитров не меняется. Слияние кода не подтверждает обновление облачного сервера.",
       "state": "merged",
       "verifiedAt": "2026-12-17T19:44:09Z",
-      "source": {"label": "Изменение в GitHub", "url": "https://github.com/horoooos/auto-animation-studio/pull/3"}
+      "source": {
+        "label": "Изменение в GitHub",
+        "url": "https://github.com/horoooos/auto-animation-studio/pull/3"
+      }
     },
     {
       "title": "Входная проверка каждого слота",
       "detail": "Календарь показывает пустые слоты и причину, если сценарий не проходит требования рендера.",
       "state": "merged",
       "verifiedAt": "2026-12-17T18:41:53Z",
-      "source": {"label": "Изменение в GitHub", "url": "https://github.com/horoooos/auto-animation-studio/pull/2"}
+      "source": {
+        "label": "Изменение в GitHub",
+        "url": "https://github.com/horoooos/auto-animation-studio/pull/2"
+      }
+    },
+    {
+      "title": "Готовность редакции 19 декабря",
+      "detail": "В открытом календаре все семь слотов ждут готовых материалов. Выпуски в YouTube проверяются отдельно.",
+      "state": "pending",
+      "verifiedAt": "2026-12-19T06:50:20Z",
+      "source": {
+        "label": "Редакция 19 декабря",
+        "url": "https://github.com/horoooos/auto-animation-studio/blob/main/editions/2026-12-19.json"
+      }
     }
   ]
 }
