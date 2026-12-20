@@ -85,24 +85,29 @@
     const stale = age >= staleAfter || age < 0;
     const label = $('hq-stamp');
     const minutes = Math.max(0, Math.floor(age / 60000));
-    const ageLabel = age < 0 ? 'дата позже текущего времени' : minutes < 60 ? minutes + ' мин назад' :
+    const ageLabel = minutes < 60 ? minutes + ' мин назад' :
       Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин назад';
     const message = (snapshotFailed ? 'Не удалось обновить. ' : '') +
-      (stale ? 'Срез устарел или дата неверна. ' : '') + 'Последняя сверка: ' + stamp(lastSnapshot) +
-      ' · ' + ageLabel + '. Не онлайн.';
+      (age < 0 ? 'Дата среза позже текущего времени. ' : stale ? 'Срез устарел. ' : '') +
+      'Последняя сверка: ' + stamp(lastSnapshot) + (age < 0 ? '' : ' · ' + ageLabel) + '. Не онлайн.';
     label.className = stale ? 'hq-stale' : '';
     if (label.textContent !== message) label.textContent = message;
   }
 
   function showPublications(data) {
     const card = $('hq-publications');
-    if (!data || data.feedOK !== true || !Array.isArray(data.posts)) return;
+    if (!data || data.feedOK !== true || !validDate(data.updated) || !Array.isArray(data.posts)) return;
     const latest = data.posts.filter(p => p && typeof p.title === 'string' && p.title.trim() &&
-      typeof p.video === 'string' && /^[A-Za-z0-9_-]{11}$/.test(p.video) && validDate(p.date))
+      typeof p.video === 'string' && /^[A-Za-z0-9_-]{11}$/.test(p.video) && validDate(p.date) &&
+      Date.parse(p.date) <= Date.parse(data.updated))
       .sort((a,b) => Date.parse(b.date) - Date.parse(a.date))[0];
     if (!latest) return;
     const proof = node('div', '', 'hq-evidence');
-    proof.append(external(latest.title, 'https://www.youtube.com/watch?v=' + latest.video), time(latest.date));
+    const published = time(latest.date);
+    published.textContent = 'Опубликовано: ' + published.textContent;
+    const checked = time(data.updated);
+    checked.textContent = 'Лента проверена: ' + checked.textContent;
+    proof.append(external(latest.title, 'https://www.youtube.com/watch?v=' + latest.video), published, checked);
     card.replaceChildren(node('h4','Опубликовано'),node('p','Последняя ссылка из публичного снимка ленты. Это не онлайн-проверка.'),proof);
   }
 
