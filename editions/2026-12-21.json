@@ -1,0 +1,314 @@
+{
+  "day": "2026-12-21",
+  "items": [
+    {
+      "id": "2026-12-21-0",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-21-1",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-21-2",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-21-3",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-21-4",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-21-5",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-21-6",
+      "title": "",
+      "pending": true
+    }
+  ],
+  "attempt": 1,
+  "sources": [
+    {
+      "name": "xkcd's What If?",
+      "channel": "UC6IxnFzHofFJ5X2PycSMsww",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "TED-Ed",
+      "channel": "UCsooa4yRKGN_zEE8iknghZA",
+      "seen": 15,
+      "trends": [],
+      "eligible": 5,
+      "leaders": [
+        {
+          "video": "1IVlILdETAw",
+          "original": "What happens if you accidentally eat moldy food? - Josephine Wee",
+          "views": 6033644,
+          "lift": 8.91,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "j2IWjZe09q8",
+          "original": "Why does a microphone go eeeEEEeeeeEE? - Shannon Odell",
+          "views": 176648,
+          "lift": 1.45,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "8RPK5KwYhgA",
+          "original": "What if you didn’t brush your teeth for a year? - Justin Merritt",
+          "views": 1431648,
+          "lift": 1.05,
+          "sample": 15,
+          "category": "watch"
+        }
+      ]
+    },
+    {
+      "name": "MinuteEarth",
+      "channel": "UCeiYXex_fwgYDonaTcSIk6w",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "SciShow",
+      "channel": "UCZYTClx2T1of7BRZ86-8fow",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Kurzgesagt",
+      "channel": "UCsXVk37bltHxD1rDPwtNM8Q",
+      "seen": 15,
+      "trends": [
+        {
+          "video": "_ak28Nr7JAU",
+          "original": "Could You Have Two Hearts?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 1378652,
+          "speed": 4536.56,
+          "published": "2026-12-07T15:00:03+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 7.02
+        },
+        {
+          "video": "KBfIo9sZbC4",
+          "original": "How Does Ketamine Work?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 1080735,
+          "speed": 871.99,
+          "published": "2026-10-29T15:30:29+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.35
+        },
+        {
+          "video": "35No369rmq0",
+          "original": "What If We Cool Down the Sun?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 1153990,
+          "speed": 847.96,
+          "published": "2026-10-24T14:00:15+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.31
+        },
+        {
+          "video": "Lz9FwIaCNIE",
+          "original": "There Is a Secret World Beneath Your Feet!",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 290520,
+          "speed": 825.59,
+          "published": "2026-12-05T15:00:14+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.28
+        },
+        {
+          "video": "hCkyIuXEGGk",
+          "original": "What Happens If We Spin the Earth Twice as Fast?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 397419,
+          "speed": 646.32,
+          "published": "2026-11-24T16:00:24+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.0,
+          "verified": true
+        }
+      ],
+      "eligible": 2,
+      "leaders": [
+        {
+          "video": "hCkyIuXEGGk",
+          "original": "What Happens If We Spin the Earth Twice as Fast?",
+          "views": 397419,
+          "lift": 1.0,
+          "sample": 9,
+          "category": "short"
+        },
+        {
+          "video": "NKeZ_HRk_O8",
+          "original": "Cool Down Your Room... With a FRIDGE?",
+          "views": 504081,
+          "lift": 0.91,
+          "sample": 9,
+          "category": "short"
+        }
+      ]
+    },
+    {
+      "name": "Zack D. Films",
+      "channel": "UCvz84_Q0BbvZThy75mbd-Dg",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "RealLifeLore",
+      "channel": "UCP5tjEmvPItGyLhmjdwP7Ww",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "BRIGHT SIDE",
+      "channel": "UC4rlAVgAK0SGk-yTfe48Qpw",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "It's AumSum Time",
+      "channel": "UCobgOt3poNKlml3Y5TnVU8Q",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Vsauce",
+      "channel": "UC6nSFpj9HTCZ5t-N3Rm3-HA",
+      "seen": 15,
+      "trends": [
+        {
+          "video": "SJNw4693JfE",
+          "original": "How To “Accidentally” Sabotage The Government",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 4749127,
+          "speed": 13801.93,
+          "published": "2026-12-05T22:48:26+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 3.27
+        },
+        {
+          "video": "3ibo0pnwpr8",
+          "original": "I Can Only See It When I Look AWAY",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 3994995,
+          "speed": 7405.0,
+          "published": "2026-11-27T19:23:58+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.75
+        },
+        {
+          "video": "sQjWFvpTg7Y",
+          "original": "What I Found In My Safe",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 6537348,
+          "speed": 6752.9,
+          "published": "2026-11-09T22:49:06+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.6
+        },
+        {
+          "video": "gNVj-FIxoe4",
+          "original": "We Used To Think The Sun Was Cold",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 8329930,
+          "speed": 6512.47,
+          "published": "2026-10-27T23:49:28+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.54
+        },
+        {
+          "video": "2McJ8QpzSWo",
+          "original": "The Disturbing Sound The FBI Used At Waco",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 7665457,
+          "speed": 5210.89,
+          "published": "2026-10-19T23:51:08+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.23
+        }
+      ],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "AsapSCIENCE",
+      "channel": "UCC552Sd-3nyi_tk2BudLUzA",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "What If",
+      "channel": "UCphTF9wHwhCt-BzIq-s4V-g",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "The Infographics Show",
+      "channel": "UCfdNM3NAhaBOXCafH7krzrA",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    }
+  ],
+  "inference": true,
+  "complete": false
+}
