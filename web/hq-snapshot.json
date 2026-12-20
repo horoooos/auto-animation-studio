@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-20T06:51:04Z",
+  "checkedAt": "2026-12-20T20:47:56Z",
   "intakeUrl": "https://max-studio-inbox.restedhibiscus1.chatgpt.site",
   "roles": [
     {
@@ -10,12 +10,12 @@
     },
     {
       "title": "Технический директор", "scope": "Панель, очередь и проверки движка.",
-      "lastAction": {"state": "verified", "detail": "В запуске №16 проверка не нашла открытого окна. Шаг сигнала пропущен.", "verifiedAt": "2026-12-20T05:41:52Z",
-        "source": {"label": "Запуск #16 в GitHub Actions", "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50587226035"}}
+      "lastAction": {"state": "verified", "detail": "Запуск №21 подтвердил окно для Shorts. GitHub ничего не загружал на YouTube.", "verifiedAt": "2026-12-20T20:47:56Z",
+        "source": {"label": "Запуск #21 в GitHub Actions", "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50677969967"}}
     },
     {
       "title": "Аналитик канала", "scope": "Открытые публикации и проверяемые показатели.",
-      "lastAction": {"state": "verified", "detail": "Последний Short в открытом списке: «А что, если снег засыплет двор за минуту?». Опубликован 19 декабря.", "verifiedAt": "2026-12-20T06:51:04Z",
+      "lastAction": {"state": "verified", "detail": "По срезу открытой ленты на 20 декабря, 23:22 (UTC+04:00), последним был Short «А что, если снег засыплет двор за минуту?».", "verifiedAt": "2026-12-20T19:22:00Z",
         "source": {"label": "Смотреть Short на YouTube", "url": "https://www.youtube.com/shorts/Cm8NLwP2QPk"}}
     },
     {
@@ -28,10 +28,10 @@
   "tasks": [
     {
       "title": "Проверка окна выпуска",
-      "detail": "В запуске №16 проверка завершилась успешно: открытого окна не было. Шаг сигнала пропущен, публикация не запускалась.",
+      "detail": "В запуске №21 GitHub подтвердил окно для Shorts, а следующий шаг только вывел сообщение. GitHub не загружал видео и не подтверждал назначение в YouTube.",
       "state": "verified",
-      "verifiedAt": "2026-12-20T05:41:52Z",
-      "source": {"label": "Запуск #16 в GitHub Actions", "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50587226035"}
+      "verifiedAt": "2026-12-20T20:47:56Z",
+      "source": {"label": "Запуск #21 в GitHub Actions", "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50677969967"}
     },
     {
       "title": "Интервалы в проверке расписания",
