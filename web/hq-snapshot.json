@@ -1,32 +1,45 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-17T19:51:21Z",
+  "checkedAt": "2026-12-20T06:51:04Z",
   "intakeUrl": "https://max-studio-inbox.restedhibiscus1.chatgpt.site",
   "roles": [
     {
       "title": "Директор студии", "scope": "Координирует производство и проверку перед выпуском.", "director": true,
-      "lastAction": {"state": "merged", "detail": "Принял изменение голосового движка в основной код.", "verifiedAt": "2026-12-17T19:44:09Z",
-        "source": {"label": "Изменение в GitHub", "url": "https://github.com/horoooos/auto-animation-studio/pull/3"}}
+      "lastAction": {"state": "merged", "detail": "В основной код принята отдельная проверка окон выпуска. Она не публикует ролики.", "verifiedAt": "2026-12-18T04:38:24Z",
+        "source": {"label": "PR #7 в GitHub", "url": "https://github.com/horoooos/auto-animation-studio/pull/7"}}
     },
     {
       "title": "Технический директор", "scope": "Панель, очередь и проверки движка.",
-      "lastAction": {"state": "verified", "detail": "Проверил мобильный и десктопный вид штаба в браузере.", "verifiedAt": "2026-12-17T19:51:21Z"}
+      "lastAction": {"state": "verified", "detail": "В запуске №16 проверка не нашла открытого окна. Шаг сигнала пропущен.", "verifiedAt": "2026-12-20T05:41:52Z",
+        "source": {"label": "Запуск #16 в GitHub Actions", "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50587226035"}}
     },
     {
       "title": "Аналитик канала", "scope": "Открытые публикации и проверяемые показатели.",
-      "lastAction": {"state": "verified", "detail": "Сверил открытые показатели сюжетных Shorts.", "verifiedAt": "2026-12-17T19:39:00Z",
-        "source": {"label": "Публичный пример", "url": "https://www.youtube.com/shorts/2Ly6iqkc4vE"}}
+      "lastAction": {"state": "verified", "detail": "Последний Short в открытом списке: «А что, если снег засыплет двор за минуту?». Опубликован 19 декабря.", "verifiedAt": "2026-12-20T06:51:04Z",
+        "source": {"label": "Смотреть Short на YouTube", "url": "https://www.youtube.com/shorts/Cm8NLwP2QPk"}}
     },
     {
-      "title": "Редактор озвучки", "scope": "Русская речь, паузы и субтитры.",
-      "lastAction": {"state": "verified", "detail": "Подготовил пробы реплик и сверил их таймкоды.", "verifiedAt": "2026-12-17T19:48:49Z"}
+      "title": "Редактор озвучки", "scope": "Русская речь, паузы и субтитры."
     },
     {
-      "title": "Сюжетный редактор", "scope": "Темы, сценарии и монтаж длинных выпусков.",
-      "lastAction": {"state": "verified", "detail": "Подготовил и проверил черновой аниматик.", "verifiedAt": "2026-12-17T19:51:21Z"}
+      "title": "Сюжетный редактор", "scope": "Темы, сценарии и монтаж длинных выпусков."
     }
   ],
   "tasks": [
+    {
+      "title": "Проверка окна выпуска",
+      "detail": "В запуске №16 проверка завершилась успешно: открытого окна не было. Шаг сигнала пропущен, публикация не запускалась.",
+      "state": "verified",
+      "verifiedAt": "2026-12-20T05:41:52Z",
+      "source": {"label": "Запуск #16 в GitHub Actions", "url": "https://github.com/horoooos/auto-animation-studio/actions/runs/50587226035"}
+    },
+    {
+      "title": "Интервалы в проверке расписания",
+      "detail": "В основном коде добавлены окна для Shorts каждые два часа и длинных роликов каждые четыре часа по МСК. Это проверка расписания, а не работающий автовыпуск.",
+      "state": "merged",
+      "verifiedAt": "2026-12-18T04:38:24Z",
+      "source": {"label": "PR #7 в GitHub", "url": "https://github.com/horoooos/auto-animation-studio/pull/7"}
+    },
     {
       "title": "Смысловые паузы в озвучке",
       "detail": "Движок учитывает границы реплик. Текст субтитров не меняется. Слияние кода не подтверждает обновление облачного сервера.",
