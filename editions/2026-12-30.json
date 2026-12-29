@@ -1,0 +1,316 @@
+{
+  "day": "2026-12-30",
+  "items": [
+    {
+      "id": "2026-12-30-0",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-30-1",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-30-2",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-30-3",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-30-4",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-30-5",
+      "title": "",
+      "pending": true
+    },
+    {
+      "id": "2026-12-30-6",
+      "title": "",
+      "pending": true
+    }
+  ],
+  "attempt": 1,
+  "sources": [
+    {
+      "name": "xkcd's What If?",
+      "channel": "UC6IxnFzHofFJ5X2PycSMsww",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "TED-Ed",
+      "channel": "UCsooa4yRKGN_zEE8iknghZA",
+      "seen": 15,
+      "trends": [],
+      "eligible": 6,
+      "leaders": [
+        {
+          "video": "1IVlILdETAw",
+          "original": "What happens if you accidentally eat moldy food? - Josephine Wee",
+          "views": 6273300,
+          "lift": 8.01,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "ngjMB3Cq8tk",
+          "original": "Why does it sometimes feel impossible to wake up? - Andrew McHill",
+          "views": 846263,
+          "lift": 5.64,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "8RPK5KwYhgA",
+          "original": "What if you didn’t brush your teeth for a year? - Justin Merritt",
+          "views": 1443560,
+          "lift": 1.05,
+          "sample": 15,
+          "category": "watch"
+        }
+      ]
+    },
+    {
+      "name": "MinuteEarth",
+      "channel": "UCeiYXex_fwgYDonaTcSIk6w",
+      "seen": 15,
+      "trends": [
+        {
+          "video": "cbfwvcXoDM8",
+          "original": "Can it actually be too cold to snow?",
+          "name": "MinuteEarth",
+          "category": "short",
+          "views": 162114,
+          "speed": 716.77,
+          "published": "2026-12-19T21:04:55+00:00",
+          "evidence": false,
+          "sample": 11,
+          "lift": 8.27
+        },
+        {
+          "video": "jkFPjDlD28o",
+          "original": "Why Some Endangered Species are Easier to Help Than Others",
+          "name": "MinuteEarth",
+          "category": "short",
+          "views": 55420,
+          "speed": 64.68,
+          "published": "2026-11-23T14:25:28+00:00",
+          "evidence": false,
+          "sample": 11,
+          "lift": 0.75
+        }
+      ],
+      "eligible": 1,
+      "leaders": [
+        {
+          "video": "wfGo-1kM9OQ",
+          "original": "Why Do We Have 3 Or 4 Holes?",
+          "views": 2676424,
+          "lift": 0.88,
+          "sample": 4,
+          "category": "watch"
+        }
+      ]
+    },
+    {
+      "name": "SciShow",
+      "channel": "UCZYTClx2T1of7BRZ86-8fow",
+      "seen": 15,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Kurzgesagt",
+      "channel": "UCsXVk37bltHxD1rDPwtNM8Q",
+      "seen": 15,
+      "trends": [
+        {
+          "video": "_ak28Nr7JAU",
+          "original": "Could You Have Two Hearts?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 1464683,
+          "speed": 2815.33,
+          "published": "2026-12-07T15:00:03+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 5.39
+        },
+        {
+          "video": "KBfIo9sZbC4",
+          "original": "How Does Ketamine Work?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 1102189,
+          "speed": 757.13,
+          "published": "2026-10-29T15:30:29+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.45
+        },
+        {
+          "video": "35No369rmq0",
+          "original": "What If We Cool Down the Sun?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 1169552,
+          "speed": 741.51,
+          "published": "2026-10-24T14:00:15+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.42
+        },
+        {
+          "video": "Lz9FwIaCNIE",
+          "original": "There Is a Secret World Beneath Your Feet!",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 307650,
+          "speed": 541.4,
+          "published": "2026-12-05T15:00:14+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.04
+        },
+        {
+          "video": "Y1vEGsnNYek",
+          "original": "What Is Food Fortification?",
+          "name": "Kurzgesagt",
+          "category": "short",
+          "views": 584621,
+          "speed": 522.34,
+          "published": "2026-11-12T16:00:37+00:00",
+          "evidence": false,
+          "sample": 9,
+          "lift": 1.0
+        }
+      ],
+      "eligible": 2,
+      "leaders": [
+        {
+          "video": "hCkyIuXEGGk",
+          "original": "What Happens If We Spin the Earth Twice as Fast?",
+          "views": 422367,
+          "lift": 0.97,
+          "sample": 9,
+          "category": "short"
+        },
+        {
+          "video": "NKeZ_HRk_O8",
+          "original": "Cool Down Your Room... With a FRIDGE?",
+          "views": 513845,
+          "lift": 0.92,
+          "sample": 9,
+          "category": "short"
+        }
+      ]
+    },
+    {
+      "name": "Zack D. Films",
+      "channel": "UCvz84_Q0BbvZThy75mbd-Dg",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "RealLifeLore",
+      "channel": "UCP5tjEmvPItGyLhmjdwP7Ww",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "BRIGHT SIDE",
+      "channel": "UC4rlAVgAK0SGk-yTfe48Qpw",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "It's AumSum Time",
+      "channel": "UCobgOt3poNKlml3Y5TnVU8Q",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "Vsauce",
+      "channel": "UC6nSFpj9HTCZ5t-N3Rm3-HA",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "AsapSCIENCE",
+      "channel": "UCC552Sd-3nyi_tk2BudLUzA",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    },
+    {
+      "name": "What If",
+      "channel": "UCphTF9wHwhCt-BzIq-s4V-g",
+      "seen": 15,
+      "trends": [
+        {
+          "video": "9q_lTwEMgKo",
+          "original": "What If Jupiter Collided With Earth? #Shorts #Jupiter #Space #Science",
+          "name": "What If",
+          "category": "short",
+          "views": 97177,
+          "speed": 536.17,
+          "published": "2026-12-21T18:00:39+00:00",
+          "evidence": false,
+          "sample": 10,
+          "lift": 4.94
+        }
+      ],
+      "eligible": 2,
+      "leaders": [
+        {
+          "video": "VA8ycx1ftsc",
+          "original": "What If It Rained For 2 Million Years? (Again)",
+          "views": 203132,
+          "lift": 1.68,
+          "sample": 5,
+          "category": "watch"
+        },
+        {
+          "video": "bw0VWx9sIjQ",
+          "original": "What If Humans Suddenly Went Extinct?",
+          "views": 39357,
+          "lift": 0.59,
+          "sample": 5,
+          "category": "watch"
+        }
+      ]
+    },
+    {
+      "name": "The Infographics Show",
+      "channel": "UCfdNM3NAhaBOXCafH7krzrA",
+      "seen": 0,
+      "trends": [],
+      "eligible": 0,
+      "leaders": []
+    }
+  ],
+  "inference": true,
+  "complete": false
+}
