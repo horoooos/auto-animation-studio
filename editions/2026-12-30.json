@@ -37,15 +37,102 @@
       "pending": true
     }
   ],
-  "attempt": 1,
+  "attempt": 2,
   "sources": [
     {
       "name": "xkcd's What If?",
       "channel": "UC6IxnFzHofFJ5X2PycSMsww",
-      "seen": 0,
-      "trends": [],
-      "eligible": 0,
-      "leaders": []
+      "seen": 15,
+      "trends": [
+        {
+          "video": "vuNaM4k742w",
+          "original": "What if everything was antimatter, EXCEPT Earth?",
+          "name": "xkcd's What If?",
+          "category": "short",
+          "views": 795759,
+          "speed": 2373.14,
+          "published": "2026-12-15T18:00:39+00:00",
+          "evidence": false,
+          "sample": 10,
+          "lift": 2.48
+        },
+        {
+          "video": "TIDHee_Q5Gk",
+          "original": "What if all visible light was a single beam?",
+          "name": "xkcd's What If?",
+          "category": "short",
+          "views": 4413029,
+          "speed": 1545.0,
+          "published": "2026-09-01T17:00:04+00:00",
+          "evidence": false,
+          "sample": 10,
+          "lift": 1.62
+        },
+        {
+          "video": "35KZm1yiyIE",
+          "original": "What if all your DNA suddenly vanished?",
+          "name": "xkcd's What If?",
+          "category": "short",
+          "views": 2215201,
+          "speed": 1198.49,
+          "published": "2026-10-13T17:00:33+00:00",
+          "evidence": false,
+          "sample": 10,
+          "lift": 1.25
+        },
+        {
+          "video": "NxVdO7M2YdM",
+          "original": "What if you floated upwards 1ft per second?",
+          "name": "xkcd's What If?",
+          "category": "short",
+          "views": 1762839,
+          "speed": 1049.11,
+          "published": "2026-10-20T17:00:38+00:00",
+          "evidence": false,
+          "sample": 10,
+          "lift": 1.1,
+          "verified": true
+        },
+        {
+          "video": "alBQCm0QpJg",
+          "original": "More weird and worrying questions",
+          "name": "xkcd's What If?",
+          "category": "short",
+          "views": 2067595,
+          "speed": 1025.46,
+          "published": "2026-10-06T17:04:01+00:00",
+          "evidence": false,
+          "sample": 10,
+          "lift": 1.07
+        }
+      ],
+      "eligible": 4,
+      "leaders": [
+        {
+          "video": "NxVdO7M2YdM",
+          "original": "What if you floated upwards 1ft per second?",
+          "views": 1762839,
+          "lift": 1.1,
+          "sample": 10,
+          "category": "short"
+        },
+        {
+          "video": "KkwOzAhbOYk",
+          "original": "What if you dropped a bowling ball in the Mariana Trench?",
+          "views": 594660,
+          "lift": 0.93,
+          "sample": 10,
+          "category": "short"
+        },
+        {
+          "video": "rGZ6TsXvi8E",
+          "original": "How long could you drive towards the sunset?",
+          "views": 1738727,
+          "lift": 0.57,
+          "sample": 10,
+          "category": "short"
+        }
+      ]
     },
     {
       "name": "TED-Ed",
@@ -57,23 +144,23 @@
         {
           "video": "1IVlILdETAw",
           "original": "What happens if you accidentally eat moldy food? - Josephine Wee",
-          "views": 6273300,
-          "lift": 8.01,
+          "views": 6281004,
+          "lift": 7.98,
           "sample": 15,
           "category": "watch"
         },
         {
           "video": "ngjMB3Cq8tk",
           "original": "Why does it sometimes feel impossible to wake up? - Andrew McHill",
-          "views": 846263,
-          "lift": 5.64,
+          "views": 857470,
+          "lift": 5.41,
           "sample": 15,
           "category": "watch"
         },
         {
           "video": "8RPK5KwYhgA",
           "original": "What if you didn’t brush your teeth for a year? - Justin Merritt",
-          "views": 1443560,
+          "views": 1444069,
           "lift": 1.05,
           "sample": 15,
           "category": "watch"
@@ -90,24 +177,24 @@
           "original": "Can it actually be too cold to snow?",
           "name": "MinuteEarth",
           "category": "short",
-          "views": 162114,
-          "speed": 716.77,
+          "views": 162519,
+          "speed": 687.92,
           "published": "2026-12-19T21:04:55+00:00",
           "evidence": false,
           "sample": 11,
-          "lift": 8.27
+          "lift": 8.18
         },
         {
           "video": "jkFPjDlD28o",
           "original": "Why Some Endangered Species are Easier to Help Than Others",
           "name": "MinuteEarth",
           "category": "short",
-          "views": 55420,
-          "speed": 64.68,
+          "views": 55619,
+          "speed": 64.16,
           "published": "2026-11-23T14:25:28+00:00",
           "evidence": false,
           "sample": 11,
-          "lift": 0.75
+          "lift": 0.76
         }
       ],
       "eligible": 1,
@@ -115,7 +202,7 @@
         {
           "video": "wfGo-1kM9OQ",
           "original": "Why Do We Have 3 Or 4 Holes?",
-          "views": 2676424,
+          "views": 2679925,
           "lift": 0.88,
           "sample": 4,
           "category": "watch"
@@ -140,20 +227,20 @@
           "original": "Could You Have Two Hearts?",
           "name": "Kurzgesagt",
           "category": "short",
-          "views": 1464683,
-          "speed": 2815.33,
+          "views": 1467710,
+          "speed": 2767.55,
           "published": "2026-12-07T15:00:03+00:00",
           "evidence": false,
           "sample": 9,
-          "lift": 5.39
+          "lift": 5.34
         },
         {
           "video": "KBfIo9sZbC4",
           "original": "How Does Ketamine Work?",
           "name": "Kurzgesagt",
           "category": "short",
-          "views": 1102189,
-          "speed": 757.13,
+          "views": 1103145,
+          "speed": 752.58,
           "published": "2026-10-29T15:30:29+00:00",
           "evidence": false,
           "sample": 9,
@@ -164,8 +251,8 @@
           "original": "What If We Cool Down the Sun?",
           "name": "Kurzgesagt",
           "category": "short",
-          "views": 1169552,
-          "speed": 741.51,
+          "views": 1169924,
+          "speed": 737.04,
           "published": "2026-10-24T14:00:15+00:00",
           "evidence": false,
           "sample": 9,
@@ -176,20 +263,20 @@
           "original": "There Is a Secret World Beneath Your Feet!",
           "name": "Kurzgesagt",
           "category": "short",
-          "views": 307650,
-          "speed": 541.4,
+          "views": 308218,
+          "speed": 532.95,
           "published": "2026-12-05T15:00:14+00:00",
           "evidence": false,
           "sample": 9,
-          "lift": 1.04
+          "lift": 1.03
         },
         {
           "video": "Y1vEGsnNYek",
           "original": "What Is Food Fortification?",
           "name": "Kurzgesagt",
           "category": "short",
-          "views": 584621,
-          "speed": 522.34,
+          "views": 584788,
+          "speed": 517.82,
           "published": "2026-11-12T16:00:37+00:00",
           "evidence": false,
           "sample": 9,
@@ -201,7 +288,7 @@
         {
           "video": "hCkyIuXEGGk",
           "original": "What Happens If We Spin the Earth Twice as Fast?",
-          "views": 422367,
+          "views": 423423,
           "lift": 0.97,
           "sample": 9,
           "category": "short"
@@ -209,7 +296,7 @@
         {
           "video": "NKeZ_HRk_O8",
           "original": "Cool Down Your Room... With a FRIDGE?",
-          "views": 513845,
+          "views": 514104,
           "lift": 0.92,
           "sample": 9,
           "category": "short"
@@ -219,15 +306,76 @@
     {
       "name": "Zack D. Films",
       "channel": "UCvz84_Q0BbvZThy75mbd-Dg",
-      "seen": 0,
-      "trends": [],
+      "seen": 15,
+      "trends": [
+        {
+          "video": "nP2vdlUkT1g",
+          "original": "Why He Cheered For Every Graduate ☺️",
+          "name": "Zack D. Films",
+          "category": "short",
+          "views": 6204237,
+          "speed": 240235.86,
+          "published": "2026-12-28T15:30:16+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 4.15
+        },
+        {
+          "video": "1ARd_Ap53xc",
+          "original": "Why Pigeons Bob Their Heads 🤔",
+          "name": "Zack D. Films",
+          "category": "short",
+          "views": 394053,
+          "speed": 65675.5,
+          "published": "2026-12-29T13:30:10+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.13
+        },
+        {
+          "video": "ZU1PSK-m4Gs",
+          "original": "He Thought Stars Were Holes In The Sky 😳",
+          "name": "Zack D. Films",
+          "category": "short",
+          "views": 1818619,
+          "speed": 65352.53,
+          "published": "2026-12-28T13:30:08+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.13
+        },
+        {
+          "video": "onXn6Eak0J0",
+          "original": "What If Every Dead Person Came Back? 😱",
+          "name": "Zack D. Films",
+          "category": "short",
+          "views": 3151355,
+          "speed": 63248.4,
+          "published": "2026-12-27T15:30:18+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.09
+        },
+        {
+          "video": "CokpJwsUM-E",
+          "original": "Changing The Past With A Time Machine 🤔",
+          "name": "Zack D. Films",
+          "category": "short",
+          "views": 1256447,
+          "speed": 60340.68,
+          "published": "2026-12-28T20:30:27+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.04
+        }
+      ],
       "eligible": 0,
       "leaders": []
     },
     {
       "name": "RealLifeLore",
       "channel": "UCP5tjEmvPItGyLhmjdwP7Ww",
-      "seen": 0,
+      "seen": 15,
       "trends": [],
       "eligible": 0,
       "leaders": []
@@ -235,7 +383,7 @@
     {
       "name": "BRIGHT SIDE",
       "channel": "UC4rlAVgAK0SGk-yTfe48Qpw",
-      "seen": 0,
+      "seen": 15,
       "trends": [],
       "eligible": 0,
       "leaders": []
@@ -243,7 +391,7 @@
     {
       "name": "It's AumSum Time",
       "channel": "UCobgOt3poNKlml3Y5TnVU8Q",
-      "seen": 0,
+      "seen": 15,
       "trends": [],
       "eligible": 0,
       "leaders": []
@@ -251,16 +399,138 @@
     {
       "name": "Vsauce",
       "channel": "UC6nSFpj9HTCZ5t-N3Rm3-HA",
-      "seen": 0,
-      "trends": [],
+      "seen": 15,
+      "trends": [
+        {
+          "video": "SJNw4693JfE",
+          "original": "How To “Accidentally” Sabotage The Government",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 5181207,
+          "speed": 9081.51,
+          "published": "2026-12-05T22:48:26+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 2.46
+        },
+        {
+          "video": "sQjWFvpTg7Y",
+          "original": "What I Found In My Safe",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 6864499,
+          "speed": 5746.7,
+          "published": "2026-11-09T22:49:06+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.55
+        },
+        {
+          "video": "gNVj-FIxoe4",
+          "original": "We Used To Think The Sun Was Cold",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 8519173,
+          "speed": 5658.68,
+          "published": "2026-10-27T23:49:28+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.53
+        },
+        {
+          "video": "3ibo0pnwpr8",
+          "original": "I Can Only See It When I Look AWAY",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 4250239,
+          "speed": 5549.12,
+          "published": "2026-11-27T19:23:58+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.5
+        },
+        {
+          "video": "2McJ8QpzSWo",
+          "original": "The Disturbing Sound The FBI Used At Waco",
+          "name": "Vsauce",
+          "category": "short",
+          "views": 7710838,
+          "speed": 4542.53,
+          "published": "2026-10-19T23:51:08+00:00",
+          "evidence": false,
+          "sample": 15,
+          "lift": 1.23
+        }
+      ],
       "eligible": 0,
       "leaders": []
     },
     {
       "name": "AsapSCIENCE",
       "channel": "UCC552Sd-3nyi_tk2BudLUzA",
-      "seen": 0,
-      "trends": [],
+      "seen": 15,
+      "trends": [
+        {
+          "video": "jnBLHY8HvIM",
+          "original": "Be happier this holiday season with science! @CBC #cbckind",
+          "name": "AsapSCIENCE",
+          "category": "short",
+          "views": 806093,
+          "speed": 1204.55,
+          "published": "2026-12-01T20:07:14+00:00",
+          "evidence": false,
+          "sample": 7,
+          "lift": 36.61
+        },
+        {
+          "video": "uwJAlH2On_w",
+          "original": "The words that reveal how smart you aren’t",
+          "name": "AsapSCIENCE",
+          "category": "short",
+          "views": 127314,
+          "speed": 51.1,
+          "published": "2026-09-16T21:51:45+00:00",
+          "evidence": false,
+          "sample": 7,
+          "lift": 1.55
+        },
+        {
+          "video": "25CnsJXg3J0",
+          "original": "Is your hand gay?",
+          "name": "AsapSCIENCE",
+          "category": "short",
+          "views": 72504,
+          "speed": 35.2,
+          "published": "2026-10-04T21:28:46+00:00",
+          "evidence": false,
+          "sample": 7,
+          "lift": 1.07
+        },
+        {
+          "video": "EVyg4H5njE0",
+          "original": "The truth about bisexuality 🤤 💪🏼",
+          "name": "AsapSCIENCE",
+          "category": "short",
+          "views": 53620,
+          "speed": 32.9,
+          "published": "2026-10-22T19:25:54+00:00",
+          "evidence": false,
+          "sample": 7,
+          "lift": 1.0
+        },
+        {
+          "video": "6g1sIMzfb8o",
+          "original": "OLDER BROTHERS = GAY!?!?",
+          "name": "AsapSCIENCE",
+          "category": "short",
+          "views": 51744,
+          "speed": 32.22,
+          "published": "2026-10-23T19:21:58+00:00",
+          "evidence": false,
+          "sample": 7,
+          "lift": 0.98
+        }
+      ],
       "eligible": 0,
       "leaders": []
     },
@@ -274,12 +544,12 @@
           "original": "What If Jupiter Collided With Earth? #Shorts #Jupiter #Space #Science",
           "name": "What If",
           "category": "short",
-          "views": 97177,
-          "speed": 536.17,
+          "views": 99513,
+          "speed": 520.14,
           "published": "2026-12-21T18:00:39+00:00",
           "evidence": false,
           "sample": 10,
-          "lift": 4.94
+          "lift": 5.06
         }
       ],
       "eligible": 2,
@@ -287,7 +557,7 @@
         {
           "video": "VA8ycx1ftsc",
           "original": "What If It Rained For 2 Million Years? (Again)",
-          "views": 203132,
+          "views": 207444,
           "lift": 1.68,
           "sample": 5,
           "category": "watch"
@@ -295,8 +565,8 @@
         {
           "video": "bw0VWx9sIjQ",
           "original": "What If Humans Suddenly Went Extinct?",
-          "views": 39357,
-          "lift": 0.59,
+          "views": 39565,
+          "lift": 0.56,
           "sample": 5,
           "category": "watch"
         }
@@ -305,10 +575,35 @@
     {
       "name": "The Infographics Show",
       "channel": "UCfdNM3NAhaBOXCafH7krzrA",
-      "seen": 0,
+      "seen": 15,
       "trends": [],
-      "eligible": 0,
-      "leaders": []
+      "eligible": 3,
+      "leaders": [
+        {
+          "video": "Gs2yPifD0q4",
+          "original": "What If Russia Used a Nuke Against Ukraine - Hour by Hour",
+          "views": 933526,
+          "lift": 9.04,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "7KSNW-eY7L4",
+          "original": "What If You Never Pay Your Credit Card",
+          "views": 274615,
+          "lift": 1.7,
+          "sample": 15,
+          "category": "watch"
+        },
+        {
+          "video": "GivtW0WWl94",
+          "original": "What Would happen If the Moon Crashed Into Earth (Day by Day)",
+          "views": 150598,
+          "lift": 0.5,
+          "sample": 15,
+          "category": "watch"
+        }
+      ]
     }
   ],
   "inference": true,
