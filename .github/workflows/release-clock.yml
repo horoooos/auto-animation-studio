@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Validate release window without accessing private media
         id: window
+        env:
+          ORIGIN_SCHEDULE: ${{ github.event.schedule }}
         shell: bash
         run: |
           set -euo pipefail
@@ -23,8 +25,15 @@ jobs:
           if (( ( (10#$h % 2 == 1 && 10#$m >= 47) || (10#$h % 2 == 0 && (10#$m < 1 || (10#$m == 1 && 10#$s == 0))) ) )); then kind=short
           elif (( ( (10#$h % 4 == 0 && 10#$m >= 49) || (10#$h % 4 == 1 && (10#$m < 3 || (10#$m == 3 && 10#$s == 0))) ) )); then kind=feature
           else echo "No current window."; exit 0; fi
+          case "$ORIGIN_SCHEDULE:$kind" in
+            '47 0-22/2 * * *:short'|'49 1,5,9,13,17,21 * * *:feature') ;;
+            *) echo "Origin does not match this window."; exit 0 ;;
+          esac
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "Validated window: $kind. Private publisher is not enabled."
-      - name: Studio clock tick v2
-        if: github.event_name == 'schedule' && github.run_attempt == '1' && steps.window.outputs.kind != ''
+      - name: Studio clock tick v2 short
+        if: github.event_name == 'schedule' && github.run_attempt == '1' && steps.window.outputs.kind == 'short'
+        run: echo "Private consumer must verify this tick. No media or secrets supplied."
+      - name: Studio clock tick v2 feature
+        if: github.event_name == 'schedule' && github.run_attempt == '1' && steps.window.outputs.kind == 'feature'
         run: echo "Private consumer must verify this tick. No media or secrets supplied."
