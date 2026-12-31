@@ -600,7 +600,8 @@ def issue_history(today,initial,store=Path("editions"),posts=()):
         seen={(r.get("source") or {}).get("video") for r in history}
         used=[r["title"] for r in history if r.get("title")]
         weights=feedback(posts,history)
-        if ready and sum(1 for s in sources for v in s.get("videos",[]) if v.get("category")!="short" and v["video"] not in seen)<2:
+        # Prefer fresh source stories; archived science cards are legacy opt-in only.
+        if ready and os.getenv("EDITOR_ALLOW_SCIENCE_RESERVE")=="1" and sum(1 for s in sources for v in s.get("videos",[]) if v.get("category")!="short" and v["video"] not in seen)<2:
             existing=reserve_cards(target,existing,seen,used,weights)
         issue=edition(target,sources,used,LocalEditor() if ready else None,seen,existing,weights)
         for row in issue["items"]:
