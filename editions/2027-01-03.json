@@ -37,7 +37,7 @@
       "pending": true
     }
   ],
-  "attempt": 1,
+  "attempt": 2,
   "sources": [
     {
       "name": "xkcd's What If?",
@@ -90,7 +90,7 @@
     {
       "name": "RealLifeLore",
       "channel": "UCP5tjEmvPItGyLhmjdwP7Ww",
-      "seen": 15,
+      "seen": 0,
       "trends": [],
       "eligible": 0,
       "leaders": []
