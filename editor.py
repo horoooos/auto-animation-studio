@@ -490,8 +490,14 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
     attempt=(previous or {}).get("attempt",0)+1
     banned=set(seen)
     pool=[]
+    audit=dict.fromkeys((
+        "evidence_entries","verified_topic_entries","adapt_attempts","adapt_no_result",
+        "adapt_errors","adapt_selected","companion_attempts","companion_selected",
+        "related_attempts","related_no_result","related_errors","related_selected",
+        "dialogue_attempts","dialogue_errors","selection_deadline","dialogue_deadline"),0)
     for src in sources:
         for v in src.get("videos",[]):
+            audit["verified_topic_entries" if v.get("verifiedTopic") else "evidence_entries"]+=1
             key=v.get("video","")
             if key not in banned and re.fullmatch(r"[a-zA-Z0-9_-]{11}",key) and len(v.get("lines",[]))>=4:
                 pool.append(v)
@@ -508,45 +514,73 @@ def edition(day,sources,used,llm=None,seen=(),previous=None,weights=None):
             return fit*(.5+trend_score(v))*(weights or {}).get((fmt,topic),1)/(1+repeats)**2
         tried=set()
         for i in (5,2,3,4,6,0,1):
-            if time.monotonic()>DEADLINE: break
+            if time.monotonic()>DEADLINE:
+                audit["selection_deadline"]=1
+                break
             fmt="7–10 мин" if i in LONG else "Shorts"
             parent=rows.get(PARENT.get(i))
             if not any(v.get("category")=="short" and v["video"] not in tried for v in pool) and parent and (i not in rows or (not rows[i].get("script") and rows[i].get("related")==parent["id"])):
+                audit["companion_attempts"]+=1
                 selected=companion(day,i,parent,used)
                 if selected:
+                    audit["companion_selected"]+=1
                     rows[i]=selected
                     used.append(selected["title"])
             candidates=sorted((v for v in pool if v["video"] not in tried and (fmt=="Shorts" or v.get("category")!="short")),key=lambda v:score(v,fmt),reverse=True)[:3]
             if i not in rows:
                 for v in candidates:
                     tried.add(v["video"])
+                    audit["adapt_attempts"]+=1
                     try:
                         row=from_video(llm,v,used,rng.randrange(2**30))
                         if not row:
+                            audit["adapt_no_result"]+=1
                             continue
                         row.update(id=f"{day}-{i}",time=TIMES[i],format=fmt,
                                    weight=(weights or {}).get((fmt,row["topic"]),1),
                                    experiment="feature" if i in LONG else ("compact" if (int(str(day)[-2:])+i)%2 else "standard"))
                         used.append(row["title"])
                         rows[i]=metadata(row)
+                        audit["adapt_selected"]+=1
                         break
                     except errors as err:
+                        audit["adapt_errors"]+=1
                         print("Skipped",v["video"],type(err).__name__)
             if i not in rows and parent and parent.get("beats"):
+                audit["related_attempts"]+=1
                 try:
                     related=spin_off(llm,parent,used,i,day,rng.randrange(2**30))
                     if related:
                         rows[i]=related
                         used.append(related["title"])
-                except errors as err: print("Related pending",type(err).__name__)
+                        audit["related_selected"]+=1
+                    else:
+                        audit["related_no_result"]+=1
+                except errors as err:
+                    audit["related_errors"]+=1
+                    print("Related pending",type(err).__name__)
         # Save all source selections even when a long draft takes the whole time budget.
         for i in (3,0,4,1,6,5,2):
-            if time.monotonic()>DEADLINE: break
+            if time.monotonic()>DEADLINE:
+                audit["dialogue_deadline"]=1
+                break
             if i in rows and not (rows[i].get("reviewed") and rows[i].get("script")):
+                audit["dialogue_attempts"]+=1
                 try:
                     dialogue(llm,rows[i],rng.randrange(2**30))
                 except errors as err:
+                    audit["dialogue_errors"]+=1
                     print("Draft pending",i,type(err).__name__)
+        # Counts only. A seen entry need not be usable evidence; adaptation can
+        # reject at any of its existing checks. Never log text or source identity.
+        audit.update(feeds_total=len(sources),feeds_with_seen=sum(bool(s["seen"]>0) for s in sources),
+                     feed_seen=sum(s["seen"] for s in sources),
+                     eligible_entries=audit["evidence_entries"]+audit["verified_topic_entries"],pool=len(pool),
+                     final_source_rows=len(rows),
+                     final_reviewed_scripts=sum(bool(r.get("reviewed") and r.get("script")) for r in rows.values()),
+                     final_draft_rows=sum(bool(r.get("draft")) for r in rows.values()),
+                     final_empty_slots=len(TIMES)-len(rows))
+        print("Editor stage audit "+json.dumps(audit,sort_keys=True,separators=(",",":")),flush=True)
     print("Scripts and draft lengths",[(i,len(r.get("script",[])),len(r.get("draft",[]))) for i,r in rows.items()],flush=True)
     slots=[rows.get(i,dict(id=f"{day}-{i}",title="",pending=True)) for i in range(len(TIMES))]
     return {"day":str(day),"items":slots,"attempt":attempt,"sources":[dict(name=s["name"],channel=s["channel"],
